@@ -10,8 +10,8 @@
   const FS_MASK = `precision mediump float;varying vec2 uv;uniform sampler2D t;uniform vec2 st;
 void main(){vec2 a=vec2(0.);for(int y=0;y<8;y++)for(int x=0;x<8;x++){vec3 c=texture2D(t,uv+(vec2(float(x),float(y))-3.5)*st).rgb;
 float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),L=dot(c,vec3(.2126,.7152,.0722)),n=step(mx-mn,.09);
-a+=vec2(step(.78,L)*n,step(L,.35)*n);}
-float br=a.x/64.,dk=a.y/64.;gl_FragColor=vec4(br,step(.3,br)*step(.06,dk)*step(dk,.3),0.,1.);}`;
+a+=vec2(step(.78,L)*n,step(L,.55)*n);}
+float br=a.x/64.,dk=a.y/64.;gl_FragColor=vec4(br,step(.3,br)*step(.04,dk)*step(dk,.4),0.,1.);}`;
   // pass 2 (20x12): g = fraction of text-like texels in an 8x8 block
   const FS_BLOCK = `precision mediump float;varying vec2 uv;uniform sampler2D m;uniform vec2 mpx;
 void main(){float g=0.;for(int y=0;y<8;y++)for(int x=0;x<8;x++)g+=texture2D(m,uv+(vec2(float(x),float(y))-3.5)*mpx).g;gl_FragColor=vec4(0.,g/64.,0.,1.);}`;
@@ -23,7 +23,7 @@ void main(){vec3 c=texture2D(t,uv).rgb;float br=0.;
 for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)br+=texture2D(m,uv+vec2(float(x),float(y))*mpx*2.5).r;br/=9.;
 float gate=texture2D(e,vec2(.5)).r,f=.015;
 float inside=smoothstep(guard.x-f,guard.x,uv.x)*(1.-smoothstep(guard.z,guard.z+f,uv.x))*smoothstep(guard.y-f,guard.y,uv.y)*(1.-smoothstep(guard.w,guard.w+f,uv.y));
-float k=smoothstep(.35,.6,br)*smoothstep(.04,.14,gate)*(1.-inside);
+float k=smoothstep(.35,.6,br)*smoothstep(.06,.18,gate)*(1.-inside);
 float Y=dot(c,vec3(.2126,.7152,.0722)),Yn=.09+(1.-Y)*.84;vec3 inv=c*(Yn/max(Y,.04));float mv=max(inv.r,max(inv.g,inv.b));
 if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);gl_FragColor=vec4(mix(c,inv,k),1.);}`;
   let guardBox = null, on = false, guard = [-1, -1, -1, -1], video = null, canvas = null, gl = null, gen = 0, g = null, toastEl = null, toastTimer = 0;
