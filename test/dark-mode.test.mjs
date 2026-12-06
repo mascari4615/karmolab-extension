@@ -5,7 +5,7 @@ async function harness({ saved = [], failSave = false, permission = true } = {})
   let listener, sites = [...saved];
   const registered = new Map(), injected = [];
   const id = 'dark-' + Buffer.from('https://site1.example/*').toString('hex');
-  const script = { id, matches: ['https://site1.example/*'], js: ['features/dark-mode-engine.js', 'features/dark-mode-page.js'] };
+  const script = { id, matches: ['https://site1.example/*'], js: ['features/dark-mode-engine.js', 'features/dark-mode-page.js', 'features/dark-mode-video.js'] };
   if (saved.length) registered.set(id, script);
   globalThis.chrome = {
     runtime: { id: 'fixture', getURL: file => 'chrome-extension://fixture/' + file, onMessage: { addListener: fn => { listener = fn; } } },

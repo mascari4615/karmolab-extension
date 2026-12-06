@@ -1,6 +1,6 @@
 import { siteInfo } from './volume-core.mjs';
 export const darkScriptId = pattern => 'dark-' + Array.from(new TextEncoder().encode(pattern), byte => byte.toString(16).padStart(2, '0')).join('');
-const files = ['features/dark-mode-engine.js', 'features/dark-mode-page.js'];
+const files = ['features/dark-mode-engine.js', 'features/dark-mode-page.js', 'features/dark-mode-video.js'];
 // Replace persisted registrations before navigation can reference a removed engine file.
 void chrome.scripting.getRegisteredContentScripts({}).then(scripts => {
   const updates = scripts.filter(script => script.id.startsWith('dark-') && JSON.stringify(script.js) !== JSON.stringify(files)).map(script => ({ id: script.id, js: files }));
