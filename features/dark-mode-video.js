@@ -14,14 +14,14 @@ a+=vec2(step(.78,L)*n,step(L,.55)*n);}
 float br=a.x/64.,dk=a.y/64.;gl_FragColor=vec4(br,step(.3,br)*step(.04,dk)*step(dk,.4),0.,1.);}`;
   // pass 2 (20x12): g = fraction of text-like texels in an 8x8 block
   const FS_BLOCK = `precision mediump float;varying vec2 uv;uniform sampler2D m;uniform vec2 mpx;
-void main(){float g=0.;for(int y=0;y<8;y++)for(int x=0;x<8;x++)g+=texture2D(m,uv+(vec2(float(x),float(y))-3.5)*mpx).g;gl_FragColor=vec4(0.,g/64.,0.,1.);}`;
-  // pass 3 (1x1): r = how many blocks of the frame look like text on a page (count/32; the gate opens at about 1 to 4 blocks)
+void main(){float g=0.,w=0.;for(int y=0;y<8;y++)for(int x=0;x<8;x++){vec4 s=texture2D(m,uv+(vec2(float(x),float(y))-3.5)*mpx);g+=s.g;w+=s.r;}gl_FragColor=vec4(0.,g/64.,w/64.,1.);}`;
+  // pass 3 (1x1): r = how many blocks of the frame look like text on a page (count/32), g = share of the frame that is bright neutral (a page fills 15%+; the main shader needs both)
   const FS_COUNT = `precision mediump float;uniform sampler2D d;uniform vec2 dn;
-void main(){float s=0.;for(int y=0;y<12;y++)for(int x=0;x<20;x++)s+=step(.14,texture2D(d,(vec2(float(x),float(y))+.5)/dn).g);gl_FragColor=vec4(min(s/32.,1.),0.,0.,1.);}`;
+void main(){float s=0.,w=0.;for(int y=0;y<12;y++)for(int x=0;x<20;x++){vec4 t=texture2D(d,(vec2(float(x),float(y))+.5)/dn);s+=step(.14,t.g);w+=t.b;}gl_FragColor=vec4(min(s/32.,1.),w/240.,0.,1.);}`;
   const FS_MAIN = `precision mediump float;varying vec2 uv;uniform sampler2D t,m,e;uniform vec2 mpx;uniform vec4 guard;
 void main(){vec3 c=texture2D(t,uv).rgb;float br=0.;
 for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)br+=texture2D(m,uv+vec2(float(x),float(y))*mpx*2.5).r;br/=9.;
-float gate=texture2D(e,vec2(.5)).r,f=.015;
+vec2 ev=texture2D(e,vec2(.5)).rg;float gate=ev.r*smoothstep(.10,.18,ev.g),f=.015;
 float inside=smoothstep(guard.x-f,guard.x,uv.x)*(1.-smoothstep(guard.z,guard.z+f,uv.x))*smoothstep(guard.y-f,guard.y,uv.y)*(1.-smoothstep(guard.w,guard.w+f,uv.y));
 float k=smoothstep(.35,.6,br)*smoothstep(.06,.18,gate)*(1.-inside);
 float Y=dot(c,vec3(.2126,.7152,.0722)),Yn=.09+(1.-Y)*.84;vec3 inv=c*(Yn/max(Y,.04));float mv=max(inv.r,max(inv.g,inv.b));
