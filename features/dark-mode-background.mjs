@@ -49,11 +49,16 @@ async function applyVideo(message) {
   const id = videoScriptId(site.pattern), previous = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
   try {
     if (message.enabled && !previous.length) await chrome.scripting.registerContentScripts([{ id, matches: [site.pattern], js: videoFiles, runAt: 'document_idle', persistAcrossSessions: true }]);
-    else if (!message.enabled && previous.length) await chrome.scripting.unregisterContentScripts({ ids: [id] });
+    // the page script keys by hostname, so turning off also drops the other protocol's registration
+    const other = videoScriptId(site.pattern.startsWith('https:') ? site.pattern.replace('https:', 'http:') : site.pattern.replace('http:', 'https:'));
+    if (!message.enabled) { const stale = (await chrome.scripting.getRegisteredContentScripts({ ids: [id, other] })).map(script => script.id); if (stale.length) await chrome.scripting.unregisterContentScripts({ ids: stale }); }
+    if (siteInfo((await chrome.tabs.get(tab.id)).url).pattern !== site.pattern) throw new Error('The tab changed sites; reopen the popup');
     await chrome.storage.local.set({ darkVideoSites: message.enabled ? [...new Set([...darkVideoSites, hostname])] : darkVideoSites.filter(value => value !== hostname) });
   } catch (error) {
-    if (message.enabled && !previous.length) await chrome.scripting.unregisterContentScripts({ ids: [id] });
-    else if (!message.enabled && previous.length) await chrome.scripting.registerContentScripts(previous);
+    // restore what was there before; a restore that fails must not hide the original error
+    const now = await chrome.scripting.getRegisteredContentScripts({ ids: [id] }).catch(() => []);
+    if (!previous.length && now.length) await chrome.scripting.unregisterContentScripts({ ids: [id] }).catch(() => {});
+    if (previous.length && !now.length) await chrome.scripting.registerContentScripts(previous).catch(() => {});
     throw error;
   }
   let reloadNeeded = false;

@@ -88,3 +88,11 @@ test('video dark mode rolls back its registration when saving fails and ignores 
   assert.equal((await h.request({ enabled: true })).ok, false); assert.equal(h.registered.size, 0);
   assert.equal(await h.request({ enabled: true }, 'toString'), undefined);
 });
+test('turning video dark mode off drops both protocol registrations for the hostname', async () => {
+  const h = await videoHarness();
+  assert.equal((await h.request({ enabled: true })).ok, true);
+  const httpId = 'darkv-' + Buffer.from('http://site1.example/*').toString('hex');
+  h.registered.set(httpId, { id: httpId, matches: ['http://site1.example/*'], js: ['features/dark-mode-video.js'] });
+  assert.equal((await h.request({ enabled: false })).ok, true);
+  assert.equal(h.registered.size, 0);
+});

@@ -70,7 +70,7 @@ if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);gl_FragColor=vec4(mix(c,inv,k),1.);}`;
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     const DW = MW >> 3, DH = MH >> 3;
-    g = { w, h, src: target(0, 0), mask: target(MW, MH), blk: target(DW, DH), count: target(1, 1), pMask: program(FS_MASK), pBlock: program(FS_BLOCK), pCount: program(FS_COUNT), pMain: program(FS_MAIN), active: false, low: 0, last: -Infinity };
+    g = { w, h, src: target(0, 0), mask: target(MW, MH), blk: target(DW, DH), count: target(1, 1), pMask: program(FS_MASK), pBlock: program(FS_BLOCK), pCount: program(FS_COUNT), pMain: program(FS_MAIN), active: false, low: 0, last: -Infinity, prev: -Infinity };
   }
   const u = (p, n) => gl.getUniformLocation(p, n);
   function pass(prog, out, bind) {
@@ -89,7 +89,9 @@ if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);gl_FragColor=vec4(mix(c,inv,k),1.);}`;
     return px[0] / 255 * ramp(.10, .18, px[1] / 255);
   }
   function frame() {
-    const now = performance.now(), tick = now - g.last >= CHECK_MS;
+    // a paused seek or a sparse stream (screen share) may send no next frame, so check those at once
+    const now = performance.now(), gap = now - g.prev, tick = now - g.last >= CHECK_MS || gap >= CHECK_MS / 2 || video.paused;
+    g.prev = now;
     if (!g.active && !tick) return;
     analyze();
     if (tick) {
@@ -153,7 +155,7 @@ if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);gl_FragColor=vec4(mix(c,inv,k),1.);}`;
     canvas?.remove(); canvas = null; gl = null; g = null; video = null; guardBox?.remove(); guardBox = null;
   }
   function fail(error) {
-    detach(); on = false; void save().catch(() => {});
+    detach(); on = false; // this tab only: one DRM or lost-GPU video must not switch the site off everywhere
     toast(/cross-origin|tainted|insecure/i.test(error.message) ? 'KarmoLab video dark mode: this video blocks frame access' : 'KarmoLab video dark mode failed: ' + error.message);
   }
   async function save() {

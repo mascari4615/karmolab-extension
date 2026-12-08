@@ -34,12 +34,13 @@ async function renderVideo() {
   try {
     const [current] = await chrome.tabs.query({ active: true, currentWindow: true }), info = siteInfo(current.url), host = new URL(current.url).hostname;
     const { darkVideoSites = [] } = await chrome.storage.local.get('darkVideoSites');
-    videoOn = darkVideoSites.includes(host) && await chrome.permissions.contains({ origins: [info.pattern] });
+    const registered = await chrome.scripting.getRegisteredContentScripts({ ids: ['darkv-' + Array.from(new TextEncoder().encode(info.pattern), byte => byte.toString(16).padStart(2, '0')).join('')] });
+    videoOn = registered.length > 0 && darkVideoSites.includes(host) && await chrome.permissions.contains({ origins: [info.pattern] });
     videoStatus.textContent = msg(videoOn ? 'darkVideoOn' : 'darkVideoOff');
     videoButton.textContent = msg(videoOn ? 'darkVideoDisable' : 'darkVideoEnable');
     guardButton.hidden = !videoOn;
     videoButton.disabled = false;
-  } catch { videoStatus.textContent = ''; }
+  } catch { videoStatus.textContent = ''; guardButton.hidden = true; }
 }
 videoButton.addEventListener('click', async () => {
   videoButton.disabled = true;
@@ -55,7 +56,10 @@ videoButton.addEventListener('click', async () => {
 });
 guardButton.addEventListener('click', async () => {
   const [current] = await chrome.tabs.query({ active: true, currentWindow: true });
-  try { await chrome.scripting.executeScript({ target: { tabId: current.id }, func: () => globalThis.karmoDarkVideo?.pickGuard() }); window.close(); }
+  try {
+    const [picked] = await chrome.scripting.executeScript({ target: { tabId: current.id }, func: () => { const api = globalThis.karmoDarkVideo; if (!api?.state().attached) return false; api.pickGuard(); return true; } });
+    if (picked?.result) window.close(); else videoStatus.textContent = msg('darkModeReload');
+  }
   catch { videoStatus.textContent = msg('darkModeError'); }
 });
 void renderVideo();
