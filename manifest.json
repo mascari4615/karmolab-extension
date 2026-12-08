@@ -99,5 +99,13 @@
       "32": "icons/icon-32.png"
     }
   },
+  "commands": {
+    "toggle-night": {
+      "suggested_key": {
+        "default": "Alt+Shift+N"
+      },
+      "description": "__MSG_nightCommand__"
+    }
+  },
   "homepage_url": "https://lab.mascari4615.com/"
 }

@@ -33,12 +33,19 @@
 | 키워드 숨김 | `features/keyword-core.js`, `keyword-comments.js`, `user-block.js` | 댓글과 영상/Shorts 제목, 체크와 키워드 저장 |
 | 사이트별 음량 기억과 300% 증폭 | `features/volume-*`, `background.mjs` | 팝업 음량 적용, 증폭 중지 |
 | 사이트별 다크모드 | `features/dark-mode-*`, `features/vendor/` | 팝업 다크모드 켜기/끄기 |
+| 밤 화면 (어둡게, 따뜻하게) | `features/night-*` | 팝업 사이트 도구의 밤 화면, 단축키 Alt+Shift+N |
 
 ## 사이트별 다크모드 (로컬 시험판)
 
 일반 웹페이지에서 확장 아이콘 → **이 사이트 다크모드** → **다크모드 켜기**. 처음에는 해당 사이트 접근 허용 필요. 기본 꺼짐, 켠 사이트만 다음 방문과 새 탭에도 적용. 같은 프로토콜/호스트의 포트는 공유. **다크모드 끄기**로 같은 사이트의 열린 탭을 원래 색상으로 복원. 다른 기능과 공유하는 사이트 접근 권한은 유지하며, 브라우저 확장 설정에서 회수 가능.
 
-KarmoLab 자체 엔진이 브라우저에서 계산한 실제 글자, 배경, 테두리 색상을 변환. 외부 CSS 다운로드와 추가 호스트 권한 없이 동작. 사진, 영상, canvas와 SVG는 원래 색상 유지. 글 목록과 동적 댓글, class/style 변경과 화면 크기 변경을 감지하며 끄면 확장 전용 속성과 스타일 제거. 원래 인라인 스타일과 폼 입력값은 변경하지 않음. 페이지 내용 수집/업로드, 원격 코드 실행과 추가 리소스 요청 없음.
+KarmoLab 자체 엔진이 브라우저에서 계산한 실제 글자, 배경, 테두리 색상을 변환. 외부 CSS 다운로드와 추가 호스트 권한 없이 동작. 밝은 사진과 광고 칸 (iframe) 은 조금 어둡게, 큰 배경 그림 위에는 검은 층, 웹 컴포넌트 (섀도 DOM) 안까지 적용, 열 때 흰 화면 번쩍임 감소. 각 강도는 팝업 **세부 설정**에서 조절. 영상, canvas와 SVG는 원래 색상 유지. 글 목록과 동적 댓글, class/style 변경과 화면 크기 변경을 감지하며 끄면 확장 전용 속성과 스타일 제거. 원래 인라인 스타일과 폼 입력값은 변경하지 않음. 페이지 내용 수집/업로드, 원격 코드 실행과 추가 리소스 요청 없음.
+
+## 밤 화면
+
+팝업 **사이트 도구** → **밤 화면**. 화면 전체를 곱하기 층으로 어둡고 따뜻하게. 광고 iframe 과 전체 화면 영상까지 덮고 클릭은 그대로 통과. 기본은 켠 사이트만 (그 사이트 권한 요청), **모든 사이트에 적용**을 고를 때만 모든 사이트 권한 요청. 어둡게 0~80%, 따뜻하게 0~100%, 시간 예약 (자정 넘김 가능), 사이트별 빼기, 다크모드를 켠 사이트에서는 강도 비율 (기본 50%). 단축키 Alt+Shift+N 은 브라우저 확장 단축키 화면에서 변경. 브라우저 UI, 새 탭, 확장 스토어, PDF 뷰어는 덮지 못함.
+
+영상 다크모드 세부 설정: **최대 밝기** (100% 미만이면 밝은 장면을 부드럽게 누름), **갑자기 밝아지는 장면 누르기** (적응 시간 0.2~4초), **크림색, 옅은 색 페이지도 어둡게**. 앞의 둘을 켜면 모든 프레임을 처리해 GPU 사용이 늘어 기본은 꺼짐.
 
 iframe, 닫힌 Shadow DOM, 브라우저 설정/스토어, PDF 뷰어는 지원 범위 밖. 글자가 이미지에 그려진 버튼과 복잡한 배경 그림, 색상으로 의미를 구분하는 차트는 보정 한계. 이미 어두운 사이트에서 어색하면 끄기. 밝기 조절과 자동 감지는 이번 범위 밖.
 
@@ -146,7 +153,7 @@ main push는 검사와 ZIP 생성만 실행. 로컬 언팩판으로 사용자가
   - `storage`: Stores feature settings and the user's channel block list in browser extension storage.
   - `www.youtube.com`: Displays YouTube Shorts publication dates, retrieves public channel and video information, adds channel blocking controls, and hides content according to the user's settings.
   - `activeTab`: Used after an explicit user action in the extension popup to access the current tab for Base64 link detection and per-site volume controls.
-  - `scripting`: Injects packaged Base64 link detection, volume control, dark mode and optional Arca.live scripts and styles into websites enabled by the user. Registers or unregisters content scripts to apply these features on subsequent visits to permitted sites. No remotely hosted code is executed.
+  - `scripting`: Injects packaged Base64 link detection, volume control, dark mode, night screen and optional Arca.live scripts and styles into websites enabled by the user. Registers or unregisters content scripts to apply these features on subsequent visits to permitted sites. No remotely hosted code is executed.
   - `offscreen`: Maintains an offscreen document that uses Web Audio to play audio from a user-selected tab and adjust its volume up to 300%. It does not use the microphone or record, store, or upload audio.
   - `tabCapture`: An optional permission used only when the user explicitly applies a volume setting above 100% in the extension popup. Captures audio from that tab for amplified playback. It does not capture video or microphone audio, and it does not record, store, or upload audio.
 

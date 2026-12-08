@@ -40,12 +40,30 @@
     .utility button { border-radius: 4px; min-height: 36px; }
     .utility .actions { display: flex; gap: 8px; flex-wrap: wrap; }
     textarea { width: 100%; box-sizing: border-box; min-height: 80px; padding: 8px; border: 1px solid #777; border-radius: 4px; background: #111; color: #fff; font: inherit; resize: vertical; }
+    .utility .slider { display: grid; grid-template-columns: minmax(0, 1fr) 3.2em; gap: 2px 8px; padding: 6px 0; }
+    .utility .slider span { grid-column: 1 / -1; }
+    .utility .slider input { min-width: 0; width: 100%; margin: 0; }
+    .utility .slider output { text-align: right; color: #bbb; font-size: 12px; }
+    details summary { cursor: pointer; padding: 6px 0; }
+    input[type="time"] { background: #111; color: #fff; border: 1px solid #777; padding: 4px; font: inherit; }
     @media (pointer: coarse) { .utility button, .volume-row input, .volume-row input[type="range"] { min-height: 44px; } }
   </style>
   <link rel="stylesheet" href="features/settings-shell.css">
 </head>
 <body>
   <header><img src="icons/icon-32.png" alt=""><b>KarmoLab</b></header>
+  <section class="utility" aria-labelledby="nightHeading">
+    <h2 id="nightHeading" data-msg="nightHeading"></h2>
+    <p id="nightStatus" role="status" data-msg="base64Loading"></p>
+    <div class="actions"><button id="nightToggle" type="button" data-msg="nightEnable"></button><button id="nightSite" type="button" data-msg="nightSiteAdd"></button></div>
+    <label><input id="nightAll" type="checkbox"> <span data-msg="nightAll"></span></label>
+    <label class="slider"><span data-msg="nightDim"></span><input id="nightDim" type="range" min="0" max="80" step="5"><output id="nightDimValue"></output></label>
+    <label class="slider"><span data-msg="nightWarm"></span><input id="nightWarm" type="range" min="0" max="100" step="5"><output id="nightWarmValue"></output></label>
+    <label><input id="nightSchedule" type="checkbox"> <span data-msg="nightSchedule"></span></label>
+    <div class="actions"><input id="nightStart" type="time" data-msg-aria="nightStart"><span>~</span><input id="nightEnd" type="time" data-msg-aria="nightEnd"></div>
+    <label class="slider"><span data-msg="nightDarkFactor"></span><input id="nightDarkFactor" type="range" min="0" max="100" step="10"><output id="nightDarkFactorValue"></output></label>
+    <p id="nightHint"></p>
+  </section>
   <section class="utility" aria-labelledby="darkModeHeading">
     <h2 id="darkModeHeading" data-msg="darkModeHeading"></h2>
     <p id="darkModeStatus" role="status" data-msg="base64Loading"></p>
@@ -54,6 +72,21 @@
     <p id="darkVideoStatus" role="status"></p>
     <div class="actions"><button id="darkVideoSite" type="button" disabled data-msg="darkVideoEnable"></button><button id="darkVideoGuard" type="button" hidden data-msg="darkVideoGuard"></button></div>
     <p data-msg="darkVideoHint"></p>
+    <details>
+      <summary data-msg="darkDetails"></summary>
+      <h3 data-msg="darkPageOptions"></h3>
+      <label class="slider"><span data-msg="darkIframe"></span><input id="darkIframe" type="range" min="40" max="100" step="5"><output id="darkIframeValue"></output></label>
+      <label class="slider"><span data-msg="darkImage"></span><input id="darkImage" type="range" min="40" max="100" step="5"><output id="darkImageValue"></output></label>
+      <label class="slider"><span data-msg="darkBackground"></span><input id="darkBackground" type="range" min="0" max="70" step="5"><output id="darkBackgroundValue"></output></label>
+      <label><input id="darkShadow" type="checkbox"> <span data-msg="darkShadow"></span></label>
+      <label><input id="darkEarly" type="checkbox"> <span data-msg="darkEarly"></span></label>
+      <h3 data-msg="darkVideoOptions"></h3>
+      <label class="slider"><span data-msg="darkCap"></span><input id="darkCap" type="range" min="50" max="100" step="5"><output id="darkCapValue"></output></label>
+      <label><input id="darkFlash" type="checkbox"> <span data-msg="darkFlash"></span></label>
+      <label class="slider"><span data-msg="darkTau"></span><input id="darkTau" type="range" min="0.2" max="4" step="0.2"><output id="darkTauValue"></output></label>
+      <label><input id="darkPale" type="checkbox"> <span data-msg="darkPale"></span></label>
+      <p data-msg="darkDetailsHint"></p>
+    </details>
   </section>
   <section class="utility" aria-labelledby="volumeHeading">
     <h2 id="volumeHeading" data-msg="volumeHeading"></h2>
@@ -122,6 +155,8 @@
   <script src="popup.js"></script>
   <script type="module" src="features/volume-popup.mjs"></script>
   <script type="module" src="features/dark-mode-popup.mjs"></script>
+  <script src="features/night-core.js"></script>
+  <script type="module" src="features/night-popup.mjs"></script>
   <script type="module" src="features/arca/popup.mjs"></script>
   <script type="module" src="features/dcinside/popup.mjs"></script>
   <script type="module" src="features/keyword-popup.mjs"></script>

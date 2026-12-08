@@ -7,9 +7,10 @@
   const KEY = 'darkVideoSites', host = location.hostname, MW = 160, MH = 96;
   const VS = 'attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}';
   // pass 1 (160x96): r = bright neutral fraction, g = 1 for a text-like texel (mostly bright with a little dark neutral detail)
-  const FS_MASK = `precision mediump float;varying vec2 uv;uniform sampler2D t;uniform vec2 st;
+  // tol = how far from grey still counts as a page colour (cream pages need more)
+  const FS_MASK = `precision mediump float;varying vec2 uv;uniform sampler2D t;uniform vec2 st;uniform float tol;
 void main(){vec2 a=vec2(0.);for(int y=0;y<8;y++)for(int x=0;x<8;x++){vec3 c=texture2D(t,uv+(vec2(float(x),float(y))-3.5)*st).rgb;
-float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),L=dot(c,vec3(.2126,.7152,.0722)),n=step(mx-mn,.07);
+float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),L=dot(c,vec3(.2126,.7152,.0722)),n=step(mx-mn,tol);
 a+=vec2(step(.78,L)*n,step(L,.55)*n);}
 float br=a.x/64.,dk=a.y/64.;gl_FragColor=vec4(br,step(.3,br)*step(.04,dk)*step(dk,.4),0.,1.);}`;
   // pass 2 (20x12): g = fraction of text-like texels in an 8x8 block
@@ -18,14 +19,34 @@ void main(){float g=0.,w=0.;for(int y=0;y<8;y++)for(int x=0;x<8;x++){vec4 s=text
   // pass 3 (1x1): r = how many blocks of the frame look like text on a page (count/32), g = share of the frame that is bright neutral (a page fills 15%+; the main shader needs both)
   const FS_COUNT = `precision mediump float;uniform sampler2D d;uniform vec2 dn;
 void main(){float s=0.,w=0.;for(int y=0;y<12;y++)for(int x=0;x<20;x++){vec4 t=texture2D(d,(vec2(float(x),float(y))+.5)/dn);s+=step(.14,t.g);w+=t.b;}gl_FragColor=vec4(min(s/32.,1.),w/240.,0.,1.);}`;
-  const FS_MAIN = `precision mediump float;varying vec2 uv;uniform sampler2D t,m,e;uniform vec2 mpx;uniform vec4 guard;
+  // flash guard, every frame and cheap: mean luminance of a 16x9 grid of the frame (1x1), then that mean followed slowly
+  // (k from the time constant) in two 1x1 targets used in turn, the value kept in 16 bits across r and g
+  const FS_LUM = `precision mediump float;uniform sampler2D t;
+void main(){float l=0.;for(int y=0;y<9;y++)for(int x=0;x<16;x++)l+=dot(texture2D(t,(vec2(float(x),float(y))+.5)/vec2(16.,9.)).rgb,vec3(.2126,.7152,.0722));gl_FragColor=vec4(l/144.,0.,0.,1.);}`;
+  const FS_ADAPT = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D a,d;uniform float k;
+void main(){vec4 p=texture2D(a,vec2(.5));float prev=p.r+p.g/255.,v=clamp(mix(prev,texture2D(d,vec2(.5)).r,k),0.,1.),h=floor(v*255.+.001)/255.;gl_FragColor=vec4(h,clamp((v-h)*255.,0.,1.),0.,1.);}`;
+  // after darkening: a sudden jump above the slow mean is scaled down (flash guard), then highlights above the knee bend towards the cap
+  const FS_MAIN = `precision mediump float;varying vec2 uv;uniform sampler2D t,m,e,ad,lm;uniform vec2 mpx,capv;uniform vec4 guard;uniform float fl;
 void main(){vec3 c=texture2D(t,uv).rgb;float br=0.;
 for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)br+=texture2D(m,uv+vec2(float(x),float(y))*mpx*2.5).r;br/=9.;
 vec2 ev=texture2D(e,vec2(.5)).rg;float gate=ev.r*smoothstep(.10,.18,ev.g),f=.015;
 float inside=smoothstep(guard.x-f,guard.x,uv.x)*(1.-smoothstep(guard.z,guard.z+f,uv.x))*smoothstep(guard.y-f,guard.y,uv.y)*(1.-smoothstep(guard.w,guard.w+f,uv.y));
 float k=smoothstep(.35,.6,br)*smoothstep(.06,.18,gate)*(1.-inside);
 float Y=dot(c,vec3(.2126,.7152,.0722)),Yn=.09+(1.-Y)*.84;vec3 inv=c*(Yn/max(Y,.04));float mv=max(inv.r,max(inv.g,inv.b));
-if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);gl_FragColor=vec4(mix(c,inv,k),1.);}`;
+if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);
+vec4 a=texture2D(ad,vec2(.5));float cur=texture2D(lm,vec2(.5)).r,ref=a.r+a.g/255.,gain=mix(1.,clamp((ref+.15)/max(cur,.001),.4,1.),fl);vec3 o=mix(c*gain,inv,k);
+float Yo=dot(o,vec3(.2126,.7152,.0722)),r=capv.y-capv.x;if(Yo>capv.x)o*=(capv.x+r*(1.-exp(-(Yo-capv.x)/max(r,.001))))/Yo;
+gl_FragColor=vec4(o,1.);}`;
+  // darkVideoOptions: cap = highest output brightness in percent (100 = off), flash = damp sudden bright frames, tau = seconds to adapt, pale = cream and pale pages count as pages
+  const OPT = { cap: 100, flash: false, tau: 1, pale: false };
+  let vopt = { ...OPT };
+  const readOptions = (raw = {}) => ({ cap: Math.min(100, Math.max(50, +raw.cap || 100)), flash: raw.flash === true, tau: Math.min(4, Math.max(.2, +raw.tau || 1)), pale: raw.pale === true });
+  const always = () => vopt.cap < 100 || vopt.flash;
   let guardBox = null, on = false, guard = [-1, -1, -1, -1], video = null, canvas = null, gl = null, gen = 0, g = null, toastEl = null, toastTimer = 0;
   const host2 = () => { const f = document.fullscreenElement; return f && f.tagName !== 'VIDEO' ? f : document.documentElement; };
   function toast(text) {
@@ -70,7 +91,7 @@ if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);gl_FragColor=vec4(mix(c,inv,k),1.);}`;
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     const DW = MW >> 3, DH = MH >> 3;
-    g = { w, h, src: target(0, 0), mask: target(MW, MH), blk: target(DW, DH), count: target(1, 1), pMask: program(FS_MASK), pBlock: program(FS_BLOCK), pCount: program(FS_COUNT), pMain: program(FS_MAIN), active: false, low: 0, last: -Infinity, prev: -Infinity };
+    g = { w, h, src: target(0, 0), mask: target(MW, MH), blk: target(DW, DH), count: target(1, 1), pMask: program(FS_MASK), pBlock: program(FS_BLOCK), pCount: program(FS_COUNT), pMain: program(FS_MAIN), pAdapt: program(FS_ADAPT), pLum: program(FS_LUM), lum: target(1, 1), adapt: [target(1, 1), target(1, 1)], flip: 0, fresh: true, active: false, low: 0, last: -Infinity, prev: -Infinity };
   }
   const u = (p, n) => gl.getUniformLocation(p, n);
   function pass(prog, out, bind) {
@@ -92,29 +113,44 @@ if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);gl_FragColor=vec4(mix(c,inv,k),1.);}`;
     // a paused seek or a sparse stream (screen share) may send no next frame, so check those at once
     const now = performance.now(), gap = now - g.prev, tick = now - g.last >= CHECK_MS || gap >= CHECK_MS / 2 || video.paused;
     g.prev = now;
-    if (!g.active && !tick) return;
-    analyze();
+    if (!g.active && !tick && !always()) return;
+    upload();
+    if (g.active || tick) analyze();
+    if (vopt.flash) adapt(Math.min(gap, 1000)); else g.fresh = true;
     if (tick) {
       g.last = now;
       // the main shader leaves the frame untouched below .06, so hiding the overlay there changes nothing on screen
       if (readGate() >= .06) { g.low = 0; g.active = true; } else if (g.active && ++g.low >= 2) g.active = false;
     }
-    if (g.active) compose();
-    canvas.style.visibility = g.active ? '' : 'hidden';
+    // with the cap or the flash guard on, every frame goes through the shader even without a page in it
+    const draw = g.active || always();
+    if (draw) compose();
+    canvas.style.visibility = draw ? '' : 'hidden';
   }
-  function analyze() {
+  function upload() {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g.src.tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
-    gl.useProgram(g.pMask); gl.uniform2f(u(g.pMask, 'st'), 1 / MW / 8, 1 / MH / 8);
+  }
+  function analyze() {
+    gl.useProgram(g.pMask); gl.uniform2f(u(g.pMask, 'st'), 1 / MW / 8, 1 / MH / 8); gl.uniform1f(u(g.pMask, 'tol'), vopt.pale ? .2 : .07);
     pass(g.pMask, g.mask, [[0, g.src.tex, 't']]);
     gl.useProgram(g.pBlock); gl.uniform2f(u(g.pBlock, 'mpx'), 1 / MW, 1 / MH);
     pass(g.pBlock, g.blk, [[1, g.mask.tex, 'm']]);
     gl.useProgram(g.pCount); gl.uniform2f(u(g.pCount, 'dn'), g.blk.w, g.blk.h);
     pass(g.pCount, g.count, [[2, g.blk.tex, 'd']]);
   }
+  function adapt(dt) {
+    pass(g.pLum, g.lum, [[0, g.src.tex, 't']]);
+    const from = g.adapt[g.flip], to = g.adapt[g.flip ^ 1];
+    gl.useProgram(g.pAdapt); gl.uniform1f(u(g.pAdapt, 'k'), g.fresh ? 1 : 1 - Math.exp(-(dt || 16) / 1000 / vopt.tau));
+    pass(g.pAdapt, to, [[3, from.tex, 'a'], [4, g.lum.tex, 'd']]);
+    g.flip ^= 1; g.fresh = false;
+  }
   function compose() {
+    const cap = vopt.cap / 100;
     gl.useProgram(g.pMain); gl.uniform2f(u(g.pMain, 'mpx'), 1 / MW, 1 / MH); gl.uniform4f(u(g.pMain, 'guard'), ...guard);
-    pass(g.pMain, null, [[0, g.src.tex, 't'], [1, g.mask.tex, 'm'], [2, g.count.tex, 'e']]);
+    gl.uniform2f(u(g.pMain, 'capv'), cap >= 1 ? 2 : Math.max(.4, cap - .25), cap); gl.uniform1f(u(g.pMain, 'fl'), vopt.flash ? 1 : 0);
+    pass(g.pMain, null, [[0, g.src.tex, 't'], [1, g.mask.tex, 'm'], [2, g.count.tex, 'e'], [3, g.adapt[g.flip].tex, 'ad'], [4, g.lum.tex, 'lm']]);
   }
   function place() {
     const s = getComputedStyle(video);
@@ -217,7 +253,9 @@ if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);gl_FragColor=vec4(mix(c,inv,k),1.);}`;
     if (area !== 'local') return;
     if (changes[KEY]) { const next = (changes[KEY].newValue || []).includes(host); if (next !== on) set(next, false); }
     if (changes.darkVideoGuard) guard = changes.darkVideoGuard.newValue?.[host] || [-1, -1, -1, -1];
+    if (changes.darkVideoOptions) vopt = readOptions(changes.darkVideoOptions.newValue);
   });
-  globalThis.karmoDarkVideo = { set, pickGuard, state: () => ({ on, attached: Boolean(canvas), active: Boolean(g?.active) }) };
+  globalThis.karmoDarkVideo = { set, pickGuard, state: () => ({ on, attached: Boolean(canvas), active: Boolean(g?.active), options: vopt }) };
+  chrome.storage.local.get('darkVideoOptions').then(({ darkVideoOptions }) => { vopt = readOptions(darkVideoOptions); }).catch(() => {});
   loadGuard().then(() => chrome.storage.local.get(KEY)).then(({ [KEY]: sites = [] }) => { if (sites.includes(host)) { on = true; attach(); } }).catch(() => {});
 })();
