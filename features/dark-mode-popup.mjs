@@ -26,3 +26,36 @@ button.addEventListener('click', async () => {
   finally { button.disabled = false; }
 });
 void render();
+// Video dark mode: separate from the page switch above, so a dark site can still darken pages inside its stream.
+const videoButton = document.getElementById('darkVideoSite'), videoStatus = document.getElementById('darkVideoStatus'), guardButton = document.getElementById('darkVideoGuard');
+let videoOn = false;
+async function renderVideo() {
+  videoButton.disabled = true;
+  try {
+    const [current] = await chrome.tabs.query({ active: true, currentWindow: true }), info = siteInfo(current.url), host = new URL(current.url).hostname;
+    const { darkVideoSites = [] } = await chrome.storage.local.get('darkVideoSites');
+    videoOn = darkVideoSites.includes(host) && await chrome.permissions.contains({ origins: [info.pattern] });
+    videoStatus.textContent = msg(videoOn ? 'darkVideoOn' : 'darkVideoOff');
+    videoButton.textContent = msg(videoOn ? 'darkVideoDisable' : 'darkVideoEnable');
+    guardButton.hidden = !videoOn;
+    videoButton.disabled = false;
+  } catch { videoStatus.textContent = ''; }
+}
+videoButton.addEventListener('click', async () => {
+  videoButton.disabled = true;
+  try {
+    const [current] = await chrome.tabs.query({ active: true, currentWindow: true }), info = siteInfo(current.url);
+    if (!videoOn && !await chrome.permissions.request({ origins: [info.pattern] })) { videoStatus.textContent = msg('darkModeDenied'); return; }
+    const result = await chrome.runtime.sendMessage({ type: 'dark-video-apply', tabId: current.id, pattern: info.pattern, enabled: !videoOn });
+    if (!result?.ok) throw new Error(result?.error || 'Video dark mode unavailable');
+    await renderVideo();
+    if (result.reloadNeeded) videoStatus.textContent += ' ' + msg('darkModeReload');
+  } catch { videoStatus.textContent = msg('darkModeError'); }
+  finally { videoButton.disabled = false; }
+});
+guardButton.addEventListener('click', async () => {
+  const [current] = await chrome.tabs.query({ active: true, currentWindow: true });
+  try { await chrome.scripting.executeScript({ target: { tabId: current.id }, func: () => globalThis.karmoDarkVideo?.pickGuard() }); window.close(); }
+  catch { videoStatus.textContent = msg('darkModeError'); }
+});
+void renderVideo();

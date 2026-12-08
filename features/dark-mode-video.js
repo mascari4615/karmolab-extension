@@ -1,5 +1,5 @@
 // Video dark mode: darkens page-like regions of a <video> frame with WebGL and leaves coloured
-// content (avatars, skin, hair) alone. Alt+V toggles per site. Pure GPU: no readback, no network.
+// content (avatars, skin, hair) alone. Alt+V toggles per site or from the popup. GPU work, a 1-pixel readback every 300 ms, no network.
 // Bright neutral pixels are darkened when the frame holds a text-bearing page (global test); a box the
 // user drags over the avatar (Alt+Shift+V) is never touched. If the video blocks frame access it stops and says so.
 (() => {
@@ -70,7 +70,7 @@ if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);gl_FragColor=vec4(mix(c,inv,k),1.);}`;
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     const DW = MW >> 3, DH = MH >> 3;
-    g = { w, h, src: target(0, 0), mask: target(MW, MH), blk: target(DW, DH), count: target(1, 1), pMask: program(FS_MASK), pBlock: program(FS_BLOCK), pCount: program(FS_COUNT), pMain: program(FS_MAIN) };
+    g = { w, h, src: target(0, 0), mask: target(MW, MH), blk: target(DW, DH), count: target(1, 1), pMask: program(FS_MASK), pBlock: program(FS_BLOCK), pCount: program(FS_COUNT), pMain: program(FS_MAIN), active: false, low: 0, last: -Infinity };
   }
   const u = (p, n) => gl.getUniformLocation(p, n);
   function pass(prog, out, bind) {
@@ -81,7 +81,26 @@ if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);gl_FragColor=vec4(mix(c,inv,k),1.);}`;
     const l = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
-  function draw() {
+  // Idle mode: while no page is on screen the overlay is hidden and the frame is analysed only every
+  // CHECK_MS, so the video plays natively. The 1x1 result is read back on that tick only.
+  const CHECK_MS = 300, px = new Uint8Array(4), ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function readGate() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, g.count.fb); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return px[0] / 255 * ramp(.10, .18, px[1] / 255);
+  }
+  function frame() {
+    const now = performance.now(), tick = now - g.last >= CHECK_MS;
+    if (!g.active && !tick) return;
+    analyze();
+    if (tick) {
+      g.last = now;
+      // the main shader leaves the frame untouched below .06, so hiding the overlay there changes nothing on screen
+      if (readGate() >= .06) { g.low = 0; g.active = true; } else if (g.active && ++g.low >= 2) g.active = false;
+    }
+    if (g.active) compose();
+    canvas.style.visibility = g.active ? '' : 'hidden';
+  }
+  function analyze() {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g.src.tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
     gl.useProgram(g.pMask); gl.uniform2f(u(g.pMask, 'st'), 1 / MW / 8, 1 / MH / 8);
@@ -90,6 +109,8 @@ if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);gl_FragColor=vec4(mix(c,inv,k),1.);}`;
     pass(g.pBlock, g.blk, [[1, g.mask.tex, 'm']]);
     gl.useProgram(g.pCount); gl.uniform2f(u(g.pCount, 'dn'), g.blk.w, g.blk.h);
     pass(g.pCount, g.count, [[2, g.blk.tex, 'd']]);
+  }
+  function compose() {
     gl.useProgram(g.pMain); gl.uniform2f(u(g.pMain, 'mpx'), 1 / MW, 1 / MH); gl.uniform4f(u(g.pMain, 'guard'), ...guard);
     pass(g.pMain, null, [[0, g.src.tex, 't'], [1, g.mask.tex, 'm'], [2, g.count.tex, 'e']]);
   }
@@ -112,7 +133,7 @@ if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);gl_FragColor=vec4(mix(c,inv,k),1.);}`;
     if (v.mediaKeys) { fail(new Error('protected video (DRM) cannot be processed')); return; }
     video = v; const mine = ++gen;
     canvas = document.createElement('canvas'); canvas.dataset.klDarkVideo = '1';
-    try { setup(...size(v)); draw(); }
+    try { setup(...size(v)); frame(); }
     catch (error) { fail(error); return; }
     v.after(canvas); place();
     const loop = () => {
@@ -120,7 +141,7 @@ if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);gl_FragColor=vec4(mix(c,inv,k),1.);}`;
       try {
         const [w, h] = size(v);
         if (w !== g.w || h !== g.h || !canvas.isConnected) { detach(); attach(); return; }
-        place(); draw();
+        place(); frame();
       } catch (error) { fail(error); return; }
       v.requestVideoFrameCallback(loop);
     };
@@ -189,6 +210,12 @@ if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);gl_FragColor=vec4(mix(c,inv,k),1.);}`;
   }, true);
   document.addEventListener('playing', event => { if (!on) return; if (!canvas) attach(); else if (event.target !== video && event.target instanceof HTMLVideoElement && bigVideo() === event.target) { detach(); attach(); } }, true);
   document.addEventListener('fullscreenchange', () => { if (on && canvas) { detach(); attach(); } });
-  globalThis.karmoDarkVideo = { set, state: () => ({ on, attached: Boolean(canvas) }) };
+  // The popup changes the same storage keys; follow them so an open tab applies without a reload.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes[KEY]) { const next = (changes[KEY].newValue || []).includes(host); if (next !== on) set(next, false); }
+    if (changes.darkVideoGuard) guard = changes.darkVideoGuard.newValue?.[host] || [-1, -1, -1, -1];
+  });
+  globalThis.karmoDarkVideo = { set, pickGuard, state: () => ({ on, attached: Boolean(canvas), active: Boolean(g?.active) }) };
   loadGuard().then(() => chrome.storage.local.get(KEY)).then(({ [KEY]: sites = [] }) => { if (sites.includes(host)) { on = true; attach(); } }).catch(() => {});
 })();

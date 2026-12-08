@@ -14,6 +14,12 @@
   "darkModeDenied": { "message": "Site access was not granted. Dark mode is still off." },
   "darkModeError": { "message": "Could not change dark mode. Check the page and try again." },
   "darkModeReload": { "message": "Some open tabs need a refresh." },
+  "darkVideoOn": { "message": "Video dark mode on" },
+  "darkVideoOff": { "message": "Video dark mode off" },
+  "darkVideoEnable": { "message": "Turn on video dark mode" },
+  "darkVideoDisable": { "message": "Turn off video dark mode" },
+  "darkVideoGuard": { "message": "Protect avatar" },
+  "darkVideoHint": { "message": "Darkens only white websites shown inside a stream. If the avatar darkens too, press Protect avatar and drag a box over it. Shortcuts Alt+V, Alt+Shift+V." },
   "extName": {
     "message": "KarmoLab"
   },

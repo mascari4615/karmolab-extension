@@ -14,6 +14,12 @@
   "darkModeDenied": { "message": "사이트 접근을 허용하지 않아 켜지지 않았어요." },
   "darkModeError": { "message": "변경하지 못했어요. 페이지를 확인하고 다시 시도하세요." },
   "darkModeReload": { "message": "일부 열린 탭은 새로고침이 필요해요." },
+  "darkVideoOn": { "message": "영상 다크모드 켜짐" },
+  "darkVideoOff": { "message": "영상 다크모드 꺼짐" },
+  "darkVideoEnable": { "message": "영상 다크모드 켜기" },
+  "darkVideoDisable": { "message": "영상 다크모드 끄기" },
+  "darkVideoGuard": { "message": "아바타 보호 지정" },
+  "darkVideoHint": { "message": "방송 화면 속 흰 사이트만 어둡게. 아바타 흰 부분까지 어두워지면 보호 지정 뒤 아바타를 드래그로 감싸세요. 단축키 Alt+V, Alt+Shift+V." },
   "extName": {
     "message": "KarmoLab"
   },

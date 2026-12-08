@@ -52,3 +52,39 @@ test('serialized changes preserve other sites and disabling refreshes every open
   assert.deepEqual(h.sites(), ['https://site2.example/*']);
   assert.equal(h.injected.filter(call => call.func && !call.files).length, 6);
 });
+async function videoHarness({ failSave = false, injectedAlready = false } = {}) {
+  let listener, store = { darkVideoSites: [] };
+  const registered = new Map(), injected = [];
+  globalThis.chrome = {
+    runtime: { id: 'fixture', getURL: file => 'chrome-extension://fixture/' + file, onMessage: { addListener: fn => { listener = fn; } } },
+    permissions: { contains: async () => true },
+    tabs: { get: async id => ({ id, url: `https://site${id}.example:8443/live` }), query: async () => [{id: 1}] },
+    storage: { local: { get: async key => ({ [key]: store[key] }), set: async values => { if (failSave) throw new Error('Disk full'); Object.assign(store, values); } } },
+    scripting: {
+      getRegisteredContentScripts: async ({ids}) => ids ? ids.map(id => registered.get(id)).filter(Boolean) : [...registered.values()],
+      updateContentScripts: async () => {}, registerContentScripts: async scripts => scripts.forEach(script => registered.set(script.id, script)),
+      unregisterContentScripts: async ({ids}) => ids.forEach(id => registered.delete(id)),
+      executeScript: async config => { injected.push(config); return [{ result: injectedAlready }]; },
+    },
+  };
+  await import('../features/dark-mode-background.mjs?fixture=' + ++sequence);
+  const sender = { id: 'fixture', url: 'chrome-extension://fixture/popup.html' };
+  return { store, registered, injected, request: (message, type = 'dark-video-apply') => new Promise(resolve => {
+    if (listener({ type, tabId: 1, pattern: 'https://site1.example/*', ...message }, sender, resolve) !== true) resolve(undefined);
+  }) };
+}
+test('video dark mode registers only the video script and keys the site by hostname', async () => {
+  const h = await videoHarness();
+  assert.equal((await h.request({ enabled: true })).ok, true);
+  const [script] = h.registered.values();
+  assert.match(script.id, /^darkv-/); assert.deepEqual(script.js, ['features/dark-mode-video.js']);
+  assert.deepEqual(h.store.darkVideoSites, ['site1.example']);
+  assert.deepEqual(h.injected.map(call => call.files ? 'files' : 'probe'), ['probe', 'files']);
+  assert.equal((await h.request({ enabled: false })).ok, true);
+  assert.equal(h.registered.size, 0); assert.deepEqual(h.store.darkVideoSites, []);
+});
+test('video dark mode rolls back its registration when saving fails and ignores unknown message types', async () => {
+  const h = await videoHarness({ failSave: true });
+  assert.equal((await h.request({ enabled: true })).ok, false); assert.equal(h.registered.size, 0);
+  assert.equal(await h.request({ enabled: true }, 'toString'), undefined);
+});

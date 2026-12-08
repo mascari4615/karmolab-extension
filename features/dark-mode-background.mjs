@@ -37,9 +37,40 @@ async function apply(message) {
   }));
   return { ok: true, enabled: message.enabled, reloadNeeded: results.some(result => result.status === 'rejected') };
 }
+// Video dark mode on its own: a site can darken the pages shown inside a stream without darkening the site itself.
+// Registration and darkVideoSites change together; open tabs follow darkVideoSites through storage events.
+export const videoScriptId = pattern => 'darkv-' + darkScriptId(pattern).slice(5);
+const videoFiles = ['features/dark-mode-video.js'];
+async function applyVideo(message) {
+  const tab = await chrome.tabs.get(message.tabId), site = siteInfo(tab.url);
+  if (site.pattern !== message.pattern || typeof message.enabled !== 'boolean') throw new Error('The tab changed sites; reopen the popup');
+  if (message.enabled && !await chrome.permissions.contains({ origins: [site.pattern] })) throw new Error('Site permission required');
+  const { darkVideoSites = [] } = await chrome.storage.local.get('darkVideoSites'), hostname = new URL(tab.url).hostname; // the page script keys by location.hostname
+  const id = videoScriptId(site.pattern), previous = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
+  try {
+    if (message.enabled && !previous.length) await chrome.scripting.registerContentScripts([{ id, matches: [site.pattern], js: videoFiles, runAt: 'document_idle', persistAcrossSessions: true }]);
+    else if (!message.enabled && previous.length) await chrome.scripting.unregisterContentScripts({ ids: [id] });
+    await chrome.storage.local.set({ darkVideoSites: message.enabled ? [...new Set([...darkVideoSites, hostname])] : darkVideoSites.filter(value => value !== hostname) });
+  } catch (error) {
+    if (message.enabled && !previous.length) await chrome.scripting.unregisterContentScripts({ ids: [id] });
+    else if (!message.enabled && previous.length) await chrome.scripting.registerContentScripts(previous);
+    throw error;
+  }
+  let reloadNeeded = false;
+  if (message.enabled) {
+    const results = await Promise.allSettled((await chrome.tabs.query({ url: site.pattern })).map(async target => {
+      const [state] = await chrome.scripting.executeScript({ target: { tabId: target.id }, func: () => Boolean(globalThis.karmoDarkVideo) });
+      if (!state.result) await chrome.scripting.executeScript({ target: { tabId: target.id }, files: videoFiles });
+    }));
+    reloadNeeded = results.some(result => result.status === 'rejected');
+  }
+  return { ok: true, enabled: message.enabled, reloadNeeded };
+}
+const handlers = { 'dark-mode-apply': apply, 'dark-video-apply': applyVideo };
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('popup.html') || message?.type !== 'dark-mode-apply') return;
-  updating = updating.catch(() => {}).then(() => apply(message));
+  const handler = Object.hasOwn(handlers, message?.type ?? '') ? handlers[message.type] : null;
+  if (sender.id !== chrome.runtime.id || sender.url !== chrome.runtime.getURL('popup.html') || !handler) return;
+  updating = updating.catch(() => {}).then(() => handler(message));
   updating.then(respond).catch(error => respond({ ok: false, error: error.message }));
   return true;
 });
