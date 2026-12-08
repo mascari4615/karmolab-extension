@@ -9,7 +9,7 @@
   // pass 1 (160x96): r = bright neutral fraction, g = 1 for a text-like texel (mostly bright with a little dark neutral detail)
   const FS_MASK = `precision mediump float;varying vec2 uv;uniform sampler2D t;uniform vec2 st;
 void main(){vec2 a=vec2(0.);for(int y=0;y<8;y++)for(int x=0;x<8;x++){vec3 c=texture2D(t,uv+(vec2(float(x),float(y))-3.5)*st).rgb;
-float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),L=dot(c,vec3(.2126,.7152,.0722)),n=step(mx-mn,.09);
+float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),L=dot(c,vec3(.2126,.7152,.0722)),n=step(mx-mn,.07);
 a+=vec2(step(.78,L)*n,step(L,.55)*n);}
 float br=a.x/64.,dk=a.y/64.;gl_FragColor=vec4(br,step(.3,br)*step(.04,dk)*step(dk,.4),0.,1.);}`;
   // pass 2 (20x12): g = fraction of text-like texels in an 8x8 block
