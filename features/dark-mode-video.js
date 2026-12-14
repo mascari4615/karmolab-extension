@@ -41,7 +41,7 @@ precision mediump float;
 uniform sampler2D a,d;uniform float k;
 void main(){vec4 p=texture2D(a,vec2(.5));float prev=p.r+p.g/255.,v=clamp(mix(prev,texture2D(d,vec2(.5)).r,k),0.,1.),h=floor(v*255.+.001)/255.;gl_FragColor=vec4(h,clamp((v-h)*255.,0.,1.),0.,1.);}`;
   // after darkening: a sudden jump above the slow mean is scaled down (flash guard), then highlights above the knee bend towards the cap
-  const FS_MAIN = `precision mediump float;varying vec2 uv;uniform sampler2D t,m,e,ad,lm,sk,gl;uniform vec2 mpx,capv;uniform float glare;uniform vec4 guard;uniform float fl,hold;
+  const FS_MAIN = `precision mediump float;varying vec2 uv;uniform sampler2D t,m,e,ad,lm,sk,gl;uniform vec2 mpx,capv;uniform vec2 glare;uniform vec4 guard;uniform float fl,hold;
 void main(){vec3 c=texture2D(t,uv).rgb;vec2 rg=texture2D(m,uv).rg;float br=rg.r*smoothstep(.15,.3,rg.g);
 // the region is one texel coarse: a pixel that is itself page white may look 1.5 texels further, so no bright rim stays at page edges
 if(min(c.r,min(c.g,c.b))>.75&&max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b))<.1)for(int y=-1;y<=1;y+=2)for(int x=-1;x<=1;x+=2){vec2 q=texture2D(m,uv+vec2(float(x),float(y))*mpx*1.5).rg;br=max(br,q.r*smoothstep(.15,.3,q.g));}
@@ -58,8 +58,11 @@ float Y=dot(c,vec3(.2126,.7152,.0722)),Yn=.09+(1.-Y)*.84;
 vec3 ch=c-Y;float hi=max(ch.r,max(ch.g,ch.b)),lo=min(ch.r,min(ch.g,ch.b));vec3 inv=Yn+ch*min(1.,min((1.-Yn)/max(hi,.001),Yn/max(-lo,.001)));
 vec4 a=texture2D(ad,vec2(.5));float cur=texture2D(lm,vec2(.5)).r,ref=a.r+a.g/255.,gain=mix(1.,clamp((ref+.15)/max(cur,.001),.4,1.),fl);vec3 o=mix(c*gain,inv,k);
 // glare: only where much of the surroundings is bright, so a large surface comes down and a spark, a letter or a small light stays.
-// One gain for the whole surface keeps the contrast inside it; skin takes half, dark pixels and what the page inversion made are left alone.
-if(glare<1.)o*=mix(1.,glare,smoothstep(.2,.55,texture2D(gl,uv).r)*smoothstep(.45,.7,dot(o,vec3(.2126,.7152,.0722)))*(1.-k)*(1.-.5*smoothstep(0.,.8,texture2D(sk,uv).b)));
+// A tone curve, not a flat gain: nothing moves below the shoulder, and the drop grows smoothly to white, so only the brightest
+// parts come down and gradients keep their shape. Brightness alone is lowered and the colour difference kept, so a lit sky does
+// not turn grey. Skin takes half; what the page inversion made is left alone.
+float Yg=dot(o,vec3(.2126,.7152,.0722)),up=clamp((Yg-glare.x)/(1.-glare.x),0.,1.),drop=glare.y*up*up*smoothstep(.2,.55,texture2D(gl,uv).r)*(1.-k)*(1.-.5*smoothstep(0.,.8,texture2D(sk,uv).b));
+if(drop>0.){float Yn2=Yg-drop;vec3 d=o-Yg;float top=max(d.r,max(d.g,d.b)),low=min(d.r,min(d.g,d.b));o=Yn2+d*min(1.,min((1.-Yn2)/max(top,.001),Yn2/max(-low,.001)));}
 float Yo=dot(o,vec3(.2126,.7152,.0722)),r=capv.y-capv.x;if(Yo>capv.x)o*=(capv.x+r*(1.-exp(-(Yo-capv.x)/max(r,.001))))/Yo;
 gl_FragColor=vec4(o,1.);}`;
   // darkVideoOptions: cap = highest output brightness in percent (100 = off), flash = damp sudden bright frames, tau = seconds to adapt, pale = cream and pale pages count as pages, glare = 0 off to 3 strong, for large bright surfaces
@@ -67,8 +70,8 @@ gl_FragColor=vec4(o,1.);}`;
   let vopt = { ...OPT };
   const readOptions = (raw = {}) => ({ cap: Math.min(100, Math.max(50, +raw.cap || 100)), flash: raw.flash === true, tau: Math.min(4, Math.max(.2, +raw.tau || 1)), pale: raw.pale === true, glare: Math.min(3, Math.max(0, Math.round(+raw.glare) || 0)) });
   const always = () => vopt.cap < 100 || vopt.flash || vopt.glare > 0;
-  // what a large bright surface is multiplied by, per strength
-  const GLARE = [1, .82, .68, .54];
+  // [shoulder where the curve starts, how much full white comes down] per strength
+  const GLARE = [[.5, 0], [.5, .12], [.45, .2], [.4, .3]];
   let guardBox = null, on = false, guard = [-1, -1, -1, -1], video = null, canvas = null, gl = null, gen = 0, g = null, toastEl = null, toastTimer = 0;
   const host2 = () => { const f = document.fullscreenElement; return f && f.tagName !== 'VIDEO' ? f : document.documentElement; };
   function toast(text) {
@@ -191,7 +194,7 @@ gl_FragColor=vec4(o,1.);}`;
   function compose() {
     const cap = vopt.cap / 100;
     gl.useProgram(g.pMain); gl.uniform2f(u(g.pMain, 'mpx'), 1 / MW, 1 / MH); gl.uniform4f(u(g.pMain, 'guard'), ...guard);
-    gl.uniform2f(u(g.pMain, 'capv'), cap >= 1 ? 2 : Math.max(.4, cap - .25), cap); gl.uniform1f(u(g.pMain, 'fl'), vopt.flash ? 1 : 0); gl.uniform1f(u(g.pMain, 'hold'), g.held ? 1 : 0); gl.uniform1f(u(g.pMain, 'glare'), GLARE[vopt.glare]);
+    gl.uniform2f(u(g.pMain, 'capv'), cap >= 1 ? 2 : Math.max(.4, cap - .25), cap); gl.uniform1f(u(g.pMain, 'fl'), vopt.flash ? 1 : 0); gl.uniform1f(u(g.pMain, 'hold'), g.held ? 1 : 0); gl.uniform2f(u(g.pMain, 'glare'), ...GLARE[vopt.glare]);
     pass(g.pMain, null, [[0, g.src.tex, 't'], [1, g.reg[1].tex, 'm'], [2, g.count.tex, 'e'], [3, g.adapt[g.flip].tex, 'ad'], [4, g.lum.tex, 'lm'], [5, g.mask.tex, 'sk'], [6, g.glare[1].tex, 'gl']]);
   }
   function place() {
