@@ -473,7 +473,8 @@
         const needsOwner = Boolean(enabled && blockedIds.size);
         const needsTitle = Boolean(keywordEnabled && keywordShorts && keywordWords.length);
         // 전환 중 남은 채널 링크와 본문 멘션 대신 영상 ID에 연결된 공개 정보로 판정
-        const verified = (needsOwner || needsTitle) ? videoOwner(root, true) : null;
+        // 합작 쇼츠는 채널 링크 없이 공동작업 버튼만 있음. 영상 정보의 올린 채널로 판정
+        const verified = (needsOwner || needsTitle || (bar && !direct)) ? videoOwner(root, true) : null;
         const person = verified || (!(needsOwner || needsTitle) ? direct : null);
         const handles = needsOwner && verified && !verified.handle ? [...blockedIds].filter(id => id.startsWith('@')
           && !Object.values(records).some(record => record.ids?.includes(id) && record.ids.some(value => /^UC[\w-]{22}$/.test(value)))) : [];

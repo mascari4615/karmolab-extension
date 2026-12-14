@@ -137,7 +137,12 @@ async function loadFixture(page) {
     await loadFixture(page);
     await page.locator('ytd-reel-video-renderer-cow .ytReelChannelBarViewModelReelSubscribeButton + .kl-block-button--shorts').click();
     await page.locator('ytd-reel-video-renderer-cow .kl-block-notice').waitFor();
+    // 합작 쇼츠는 채널 링크 없이 공동작업 글자만 있음. 올린 채널로 버튼이 붙어야 함
+    fixture = fixture.replace('<a href="/@test">@test</a><div class="ytReelChannelBarViewModelReelSubscribeButton">', '<span><a role="button">@test 및 @other</a></span><div class="ytReelChannelBarViewModelReelSubscribeButton">').replace(/reelvideo01/g, 'reelcollab1');
+    await page.evaluate(() => sessionStorage.removeItem('kl-fixture'));
+    await loadFixture(page);
+    await page.locator('ytd-reel-video-renderer-cow .ytReelChannelBarViewModelReelSubscribeButton + .kl-block-button--shorts').waitFor();
     assert.deepEqual(errors, []);
-    console.log('PASS: action-row placement, Subscribe sibling, light/dark contrast colors, 36px channel target, keyboard focus, block/unblock/reblock, same-name isolation, replies, Shorts metadata, playback cover, persistence, toggle, dynamic DOM, settings keyboard unblock, save failure, -cow Shorts tag; page errors 0');
+    console.log('PASS: action-row placement, Subscribe sibling, light/dark contrast colors, 36px channel target, keyboard focus, block/unblock/reblock, same-name isolation, replies, Shorts metadata, playback cover, persistence, toggle, dynamic DOM, settings keyboard unblock, save failure, -cow Shorts tag, collaboration Short; page errors 0');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
