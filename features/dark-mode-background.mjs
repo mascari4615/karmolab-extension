@@ -1,9 +1,13 @@
 import { siteInfo } from './volume-core.mjs';
 export const darkScriptId = pattern => 'dark-' + Array.from(new TextEncoder().encode(pattern), byte => byte.toString(16).padStart(2, '0')).join('');
+const videoFiles = ['features/dark-mode-video.js', 'features/dark-video-button.js'];
 const files = ['features/dark-mode-engine.js', 'features/dark-mode-page.js', 'features/dark-mode-video.js'];
 // Replace persisted registrations before navigation can reference a removed engine file.
 void chrome.scripting.getRegisteredContentScripts({}).then(scripts => {
-  const updates = scripts.filter(script => script.id.startsWith('dark-') && JSON.stringify(script.js) !== JSON.stringify(files)).map(script => ({ id: script.id, js: files }));
+  const updates = scripts.flatMap(script => {
+    const js = script.id.startsWith('dark-') ? files : script.id.startsWith('darkv-') ? videoFiles : null;
+    return js && JSON.stringify(script.js) !== JSON.stringify(js) ? [{ id: script.id, js }] : [];
+  });
   if (updates.length) return chrome.scripting.updateContentScripts(updates);
 }).catch(error => console.warn('KarmoLab dark mode registration:', error.message));
 let updating = Promise.resolve();
@@ -40,7 +44,6 @@ async function apply(message) {
 // Video dark mode on its own: a site can darken the pages shown inside a stream without darkening the site itself.
 // Registration and darkVideoSites change together; open tabs follow darkVideoSites through storage events.
 export const videoScriptId = pattern => 'darkv-' + darkScriptId(pattern).slice(5);
-const videoFiles = ['features/dark-mode-video.js'];
 async function applyVideo(message) {
   const tab = await chrome.tabs.get(message.tabId), site = siteInfo(tab.url);
   if (site.pattern !== message.pattern || typeof message.enabled !== 'boolean') throw new Error('The tab changed sites; reopen the popup');

@@ -245,6 +245,7 @@ gl_FragColor=vec4(o,1.);}`;
     const done = () => { box.remove(); if (guardBox === box) guardBox = null; removeEventListener('keydown', onKey, true); removeEventListener('mouseup', onUp, true); };
     const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); done(); } };
     addEventListener('keydown', onKey, true);
+    box.addEventListener('click', e => e.stopPropagation());
     box.addEventListener('mousedown', e => { down = true; [x0, y0] = at(e); });
     box.addEventListener('mousemove', e => {
       if (!down) return;
@@ -261,6 +262,7 @@ gl_FragColor=vec4(o,1.);}`;
     box.addEventListener('mouseup', onUp);
     addEventListener('mouseup', onUp, true);
   }
+  function clearGuard() { guard = [-1, -1, -1, -1]; toast('KarmoLab video dark mode: avatar guard cleared'); void saveGuard(); }
   document.addEventListener('keydown', event => {
     if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyV' && !event.repeat && !/INPUT|TEXTAREA|SELECT/.test(event.target.tagName) && !event.target.isContentEditable) { event.preventDefault(); event.stopPropagation(); if (event.shiftKey) pickGuard(); else set(!on, true); }
   }, true);
@@ -273,7 +275,7 @@ gl_FragColor=vec4(o,1.);}`;
     if (changes.darkVideoGuard) guard = changes.darkVideoGuard.newValue?.[host] || [-1, -1, -1, -1];
     if (changes.darkVideoOptions) vopt = readOptions(changes.darkVideoOptions.newValue);
   });
-  globalThis.karmoDarkVideo = { set, pickGuard, state: () => ({ on, attached: Boolean(canvas), active: Boolean(g?.active), options: vopt }) };
+  globalThis.karmoDarkVideo = { set, pickGuard, clearGuard, state: () => ({ on, guarded: guard[0] >= 0, attached: Boolean(canvas), active: Boolean(g?.active), options: vopt }) };
   chrome.storage.local.get('darkVideoOptions').then(({ darkVideoOptions }) => { vopt = readOptions(darkVideoOptions); }).catch(() => {});
   loadGuard().then(() => chrome.storage.local.get(KEY)).then(({ [KEY]: sites = [] }) => { if (sites.includes(host)) { on = true; attach(); } }).catch(() => {});
 })();

@@ -18,6 +18,7 @@
   "darkVideoOff": { "message": "Video dark mode off" },
   "darkVideoEnable": { "message": "Turn on video dark mode" },
   "darkVideoDisable": { "message": "Turn off video dark mode" },
+  "darkVideoGuardClear": { "message": "Clear protected area" },
   "darkVideoGuard": { "message": "Protect avatar" },
   "darkVideoHint": { "message": "Darkens only white websites shown inside a stream. If the avatar darkens too, press Protect avatar and drag a box over it. Shortcuts Alt+V, Alt+Shift+V." },
   "extName": {
