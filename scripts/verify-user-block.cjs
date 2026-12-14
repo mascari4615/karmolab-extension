@@ -141,6 +141,7 @@ async function loadFixture(page) {
     fixture = fixture.replace('<a href="/@test">@test</a><div class="ytReelChannelBarViewModelReelSubscribeButton">', '<span><a role="button">@test 및 @other</a></span><div class="ytReelChannelBarViewModelReelSubscribeButton">').replace(/reelvideo01/g, 'reelcollab1');
     await page.evaluate(() => sessionStorage.removeItem('kl-fixture'));
     await loadFixture(page);
+    await page.evaluate(() => { history.replaceState(null, '', '/shorts/reelcollab1'); document.dispatchEvent(new Event('yt-navigate-finish')); });
     await page.locator('ytd-reel-video-renderer-cow .ytReelChannelBarViewModelReelSubscribeButton + .kl-block-button--shorts').waitFor();
     assert.deepEqual(errors, []);
     console.log('PASS: action-row placement, Subscribe sibling, light/dark contrast colors, 36px channel target, keyboard focus, block/unblock/reblock, same-name isolation, replies, Shorts metadata, playback cover, persistence, toggle, dynamic DOM, settings keyboard unblock, save failure, -cow Shorts tag, collaboration Short; page errors 0');
