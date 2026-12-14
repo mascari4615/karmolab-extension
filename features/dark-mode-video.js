@@ -38,13 +38,13 @@ precision mediump float;
 uniform sampler2D a,d;uniform float k;
 void main(){vec4 p=texture2D(a,vec2(.5));float prev=p.r+p.g/255.,v=clamp(mix(prev,texture2D(d,vec2(.5)).r,k),0.,1.),h=floor(v*255.+.001)/255.;gl_FragColor=vec4(h,clamp((v-h)*255.,0.,1.),0.,1.);}`;
   // after darkening: a sudden jump above the slow mean is scaled down (flash guard), then highlights above the knee bend towards the cap
-  const FS_MAIN = `precision mediump float;varying vec2 uv;uniform sampler2D t,m,e,ad,lm,sk;uniform vec2 mpx,capv;uniform vec4 guard;uniform float fl;
+  const FS_MAIN = `precision mediump float;varying vec2 uv;uniform sampler2D t,m,e,ad,lm,sk;uniform vec2 mpx,capv;uniform vec4 guard;uniform float fl,hold;
 void main(){vec3 c=texture2D(t,uv).rgb;vec2 rg=texture2D(m,uv).rg;float br=rg.r*smoothstep(.15,.3,rg.g);
 // the region is one texel coarse: a pixel that is itself page white may look 1.5 texels further, so no bright rim stays at page edges
 if(min(c.r,min(c.g,c.b))>.75&&max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b))<.1)for(int y=-1;y<=1;y+=2)for(int x=-1;x<=1;x+=2){vec2 q=texture2D(m,uv+vec2(float(x),float(y))*mpx*1.5).rg;br=max(br,q.r*smoothstep(.15,.3,q.g));}
 vec2 ev=texture2D(e,vec2(.5)).rg;float gate=ev.r*smoothstep(.10,.18,ev.g),f=.015;
 float inside=smoothstep(guard.x-f,guard.x,uv.x)*(1.-smoothstep(guard.z,guard.z+f,uv.x))*smoothstep(guard.y-f,guard.y,uv.y)*(1.-smoothstep(guard.w,guard.w+f,uv.y));
-float k=smoothstep(.3,.7,br)*smoothstep(.06,.18,gate)*(1.-inside);
+float k=smoothstep(.3,.7,br)*max(smoothstep(.06,.18,gate),hold)*(1.-inside);
 // light skin (an orange patch, not a single fringe pixel) stays as it is, also inside a page: a face next to white hair must not turn brown
 k*=1.-smoothstep(.25,.5,texture2D(sk,uv).b)*smoothstep(.05,.09,c.r-c.b)*smoothstep(-.03,0.,c.r-c.g);
 // a coloured pixel with no page white around it belongs to a picture, even where the closed region runs over it
@@ -105,7 +105,7 @@ gl_FragColor=vec4(o,1.);}`;
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     const DW = MW >> 3, DH = MH >> 3;
-    g = { w, h, src: target(0, 0), mask: target(MW, MH), reg: [target(MW, MH), target(MW, MH)], pRegion: program(FS_REGION), blk: target(DW, DH), count: target(1, 1), pMask: program(FS_MASK), pBlock: program(FS_BLOCK), pCount: program(FS_COUNT), pMain: program(FS_MAIN), pAdapt: program(FS_ADAPT), pLum: program(FS_LUM), lum: target(1, 1), adapt: [target(1, 1), target(1, 1)], flip: 0, fresh: true, active: false, low: 0, last: -Infinity, prev: -Infinity };
+    g = { w, h, src: target(0, 0), mask: target(MW, MH), reg: [target(MW, MH), target(MW, MH)], pRegion: program(FS_REGION), blk: target(DW, DH), count: target(1, 1), pMask: program(FS_MASK), pBlock: program(FS_BLOCK), pCount: program(FS_COUNT), pMain: program(FS_MAIN), pAdapt: program(FS_ADAPT), pLum: program(FS_LUM), lum: target(1, 1), adapt: [target(1, 1), target(1, 1)], flip: 0, fresh: true, active: false, held: false, textAt: 0, brightAt: 0, low: 0, last: -Infinity, prev: -Infinity };
   }
   const u = (p, n) => gl.getUniformLocation(p, n);
   function pass(prog, out, bind) {
@@ -119,9 +119,19 @@ gl_FragColor=vec4(o,1.);}`;
   // Idle mode: while no page is on screen the overlay is hidden and the frame is analysed only every
   // CHECK_MS, so the video plays natively. The 1x1 result is read back on that tick only.
   const CHECK_MS = 300, px = new Uint8Array(4), ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  function readGate() {
+  // Scrolling past a big picture or an empty stretch takes the text off screen while the white around it stays, and judging
+  // each moment alone flashed the whole page white and dark again. So a page that was seen is held while white stays on screen;
+  // it is let go after GONE_MS without that white, or HOLD_MS without any text.
+  const HOLD_SHARE = .2, GONE_MS = 1500, HOLD_MS = 30000;
+  function readGate(now) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, g.count.fb); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    return px[0] / 255 * ramp(.10, .18, px[1] / 255);
+    const share = px[1] / 255, gate = px[0] / 255 * ramp(.10, .18, share);
+    if (gate >= .1) { g.held = true; g.textAt = g.brightAt = now; }
+    else if (g.held) {
+      if (share >= HOLD_SHARE) g.brightAt = now;
+      if (now - g.brightAt > GONE_MS || now - g.textAt > HOLD_MS) g.held = false;
+    }
+    return gate;
   }
   function frame() {
     // a paused seek or a sparse stream (screen share) may send no next frame, so check those at once
@@ -134,7 +144,7 @@ gl_FragColor=vec4(o,1.);}`;
     if (tick) {
       g.last = now;
       // the main shader leaves the frame untouched below .06, so hiding the overlay there changes nothing on screen
-      if (readGate() >= .06) { g.low = 0; g.active = true; } else if (g.active && ++g.low >= 2) g.active = false;
+      if (readGate(now) >= .06 || g.held) { g.low = 0; g.active = true; } else if (g.active && ++g.low >= 2) g.active = false;
     }
     // with the cap or the flash guard on, every frame goes through the shader even without a page in it
     const draw = g.active || always();
@@ -167,7 +177,7 @@ gl_FragColor=vec4(o,1.);}`;
   function compose() {
     const cap = vopt.cap / 100;
     gl.useProgram(g.pMain); gl.uniform2f(u(g.pMain, 'mpx'), 1 / MW, 1 / MH); gl.uniform4f(u(g.pMain, 'guard'), ...guard);
-    gl.uniform2f(u(g.pMain, 'capv'), cap >= 1 ? 2 : Math.max(.4, cap - .25), cap); gl.uniform1f(u(g.pMain, 'fl'), vopt.flash ? 1 : 0);
+    gl.uniform2f(u(g.pMain, 'capv'), cap >= 1 ? 2 : Math.max(.4, cap - .25), cap); gl.uniform1f(u(g.pMain, 'fl'), vopt.flash ? 1 : 0); gl.uniform1f(u(g.pMain, 'hold'), g.held ? 1 : 0);
     pass(g.pMain, null, [[0, g.src.tex, 't'], [1, g.reg[1].tex, 'm'], [2, g.count.tex, 'e'], [3, g.adapt[g.flip].tex, 'ad'], [4, g.lum.tex, 'lm'], [5, g.mask.tex, 'sk']]);
   }
   function place() {
