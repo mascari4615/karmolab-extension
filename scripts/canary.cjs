@@ -2,7 +2,8 @@
 // Sites rename their elements without notice and the extension then goes quiet (Shorts block button, 2026-12-14).
 // Each check first waits for something of the site's own that does not depend on our selectors. If that never shows
 // (consent wall, bot check, offline) the check is UNKNOWN; if it shows and our control does not, it is FAIL.
-// Exit code: 0 no FAIL, 1 some FAIL, 2 nothing could be seen at all. No sign-in, no clicks on anything that writes.
+// A page is tried twice before anything but PASS is believed. No sign-in, no clicks on anything that writes.
+// Exit code: 0 all PASS, 1 some FAIL, 2 something could not be seen (a canary that stays blind must say so).
 //   PLAYWRIGHT_MODULE=<path> node scripts/canary.cjs        CANARY_ROOT=<folder> checks another copy of the extension
 const { mkdtempSync, mkdirSync, cpSync, readFileSync, writeFileSync, rmSync, appendFileSync } = require('node:fs');
 const path = require('node:path');
@@ -10,7 +11,8 @@ const os = require('node:os');
 const root = path.resolve(process.env.CANARY_ROOT || path.join(__dirname, '..'));
 const output = path.resolve(process.env.VERIFY_OUTPUT || path.join(__dirname, '..', 'dist', 'canary'));
 const CHZZK = 'https://chzzk.naver.com/*';
-const results = [];
+const results = new Map();
+const record = (name, status) => { if (results.get(name) !== 'PASS') results.set(name, status); };
 
 async function look(page, name, landmark, ours, timeout = 30000) {
   let status = 'UNKNOWN';
@@ -23,14 +25,17 @@ async function look(page, name, landmark, ours, timeout = 30000) {
     await page.screenshot({ path: path.join(output, name + '.png') }).catch(() => {});
     console.log(`  ${name}: ${error.message.split('\n')[0]}`);
   }
-  results.push({ name, status });
+  record(name, status);
 }
 // A page that does not even load is UNKNOWN for its checks, not a crash of the whole run.
 async function visit(names, run) {
-  try { await run(); }
-  catch (error) {
-    console.log(`  ${names.join(', ')}: ${error.message.split('\n')[0]}`);
-    for (const name of names) if (!results.some(result => result.name === name)) results.push({ name, status: 'UNKNOWN' });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try { await run(); }
+    catch (error) {
+      console.log(`  ${names.join(', ')}: ${error.message.split('\n')[0]}`);
+      for (const name of names) if (!results.has(name)) results.set(name, 'UNKNOWN');
+    }
+    if (names.every(name => results.get(name) === 'PASS')) return;
   }
 }
 const firstHref = async (page, selector) => {
@@ -67,34 +72,39 @@ const firstHref = async (page, selector) => {
     });
     await visit(['search-block'], async () => {
       await page.goto('https://www.youtube.com/results?search_query=veritasium', { waitUntil: 'domcontentloaded' });
-      await look(page, 'search-block', () => page.locator('a#video-title:visible, a[href^="/watch"]:visible').first(), () => page.locator('.kl-block-button--card').first());
+      await look(page, 'search-block', () => page.locator('a#video-title:visible, a[href^="/watch"]:visible').first(), () => page.locator('.kl-block-button--card:visible').first());
     });
     await visit(['watch-block', 'comment-block', 'panel-button'], async () => {
       await page.goto('https://www.youtube.com/watch?v=NiCgcUTL9_Q', { waitUntil: 'domcontentloaded' });
       await look(page, 'watch-block', subscribe('ytd-watch-flexy'), () => page.locator('ytd-watch-flexy .kl-block-button--channel:visible').first());
       await look(page, 'panel-button', subscribe('ytd-watch-flexy'), () => page.locator('#kl-panel-trigger:visible'));
       await page.mouse.wheel(0, 900);
-      await look(page, 'comment-block', () => page.locator('#comments #contents > *:visible').first(), () => page.locator('#comments .kl-block-button--comment').first());
+      await look(page, 'comment-block', () => page.locator('#comments #contents > *:visible').first(), () => page.locator('#comments .kl-block-button--comment:visible').first());
     });
     await visit(['chzzk-dark-button'], async () => {
-      await worker.evaluate(match => chrome.scripting.registerContentScripts([{ id: 'darkv-canary', matches: [match], js: ['features/dark-mode-video.js', 'features/dark-video-button.js'], runAt: 'document_idle' }]), CHZZK);
+      await worker.evaluate(async match => {
+        await chrome.scripting.unregisterContentScripts({ ids: ['darkv-canary'] }).catch(() => {});
+        await chrome.scripting.registerContentScripts([{ id: 'darkv-canary', matches: [match], js: ['features/dark-mode-video.js', 'features/dark-video-button.js'], runAt: 'document_idle' }]);
+      }, CHZZK);
       await page.goto('https://chzzk.naver.com/lives', { waitUntil: 'domcontentloaded' });
       await page.goto('https://chzzk.naver.com' + await firstHref(page, 'a[href^="/live/"]'), { waitUntil: 'domcontentloaded' });
-      // high quality asks for Naver's own extension first
-      await page.getByRole('button', { name: /설치없이/ }).click({ timeout: 20000 }).catch(() => {});
-      // an ad plays first, without the player's button row
-      await page.locator('.pzp-pc__bottom-buttons-right').first().waitFor({ state: 'attached', timeout: 60000 }).catch(() => {});
-      await page.mouse.move(600, 400);
-      await look(page, 'chzzk-dark-button', () => page.locator('.pzp-pc__bottom-buttons-right, [class*="player"] video').first(),
+      // High quality asks for Naver's own extension first, sometimes late; then an ad plays without the button row.
+      const ask = page.getByRole('button', { name: /설치없이/ });
+      const row = page.locator('.pzp-pc__bottom-buttons-right').first();
+      await ask.or(row).first().waitFor({ timeout: 60000 }).catch(() => {});
+      if (await ask.isVisible()) await ask.click();
+      await row.waitFor({ state: 'attached', timeout: 60000 }).catch(() => {});
+      await page.locator('video').first().hover({ force: true, timeout: 5000 }).catch(() => {});
+      await look(page, 'chzzk-dark-button', () => page.locator('.pzp-pc__bottom-buttons-right').first(),
         () => page.locator('[data-kl-dark-button]'));
     });
   } finally {
     await context.close();
     rmSync(tmp, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 });
   }
-  const failed = results.filter(result => result.status === 'FAIL'), seen = results.filter(result => result.status !== 'UNKNOWN');
-  const table = results.map(result => `${result.status.padEnd(7)} ${result.name}`).join('\n');
+  const statuses = [...results.values()];
+  const table = [...results].map(([name, status]) => `${status.padEnd(7)} ${name}`).join('\n');
   console.log(table);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, '```\n' + table + '\n```\n');
-  process.exitCode = failed.length ? 1 : seen.length ? 0 : 2;
+  process.exitCode = statuses.includes('FAIL') ? 1 : statuses.includes('UNKNOWN') || !statuses.length ? 2 : 0;
 })().catch(error => { console.error(error); process.exitCode = 2; });
