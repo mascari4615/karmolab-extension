@@ -17,12 +17,18 @@
     button?.querySelector('.pzp-button__tooltip')?.style.removeProperty('display');
     button?.setAttribute('aria-expanded', 'false');
   }
-  function item(label, run) {
+  function mark(level) {
+    for (const entry of menu.querySelectorAll('[data-level]')) {
+      const chosen = +entry.dataset.level === level;
+      entry.setAttribute('aria-checked', String(chosen)); entry.style.boxShadow = chosen ? 'inset 3px 0 0 #7aa2ff' : ''; entry.style.fontWeight = chosen ? '700' : '400';
+    }
+  }
+  function item(label, run, keep) {
     const entry = document.createElement('button');
     entry.type = 'button'; entry.textContent = label; entry.setAttribute('role', 'menuitem');
     entry.style.cssText = 'display:block;width:100%;padding:9px 14px;border:0;background:transparent;color:#fff;font:13px/1.4 "Malgun Gothic",system-ui,sans-serif;text-align:left;white-space:nowrap;cursor:pointer';
     for (const [type, color] of [['mouseenter', 'rgba(255,255,255,.14)'], ['focus', 'rgba(255,255,255,.14)'], ['mouseleave', 'transparent'], ['blur', 'transparent']]) entry.addEventListener(type, () => { entry.style.background = color; });
-    entry.addEventListener('click', () => { close(); run(); });
+    entry.addEventListener('click', () => { if (!keep) close(); run(); });
     return entry;
   }
   function open() {
@@ -31,7 +37,13 @@
     menu.setAttribute('role', 'menu'); menu.dataset.klDarkMenu = '1';
     menu.style.cssText = 'position:fixed;z-index:2147483647;min-width:170px;padding:6px 0;border-radius:8px;background:rgba(20,21,23,.94)';
     menu.append(item(msg(state.on ? 'darkVideoDisable' : 'darkVideoEnable'), () => api.set(!state.on, true)));
-    if (state.on) menu.append(item(msg('darkVideoGuard'), () => api.pickGuard()));
+    if (state.on) for (let level = 0; level <= 3; level++) {
+      // the menu stays open so the levels can be compared on the picture
+      const entry = item(msg('darkGlare') + ': ' + msg('darkGlare' + level), () => { void api.setOption('glare', level); mark(level); }, true);
+      entry.setAttribute('role', 'menuitemradio'); entry.dataset.level = level;
+      menu.append(entry);
+    }
+    if (state.on) { mark(state.options.glare); menu.append(item(msg('darkVideoGuard'), () => api.pickGuard())); }
     if (state.guarded) menu.append(item(msg('darkVideoGuardClear'), () => api.clearGuard()));
     isolate(menu);
     menu.addEventListener('keydown', event => {

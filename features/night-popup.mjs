@@ -56,7 +56,7 @@ slider('nightDim', 'dim'); slider('nightWarm', 'warm'); slider('nightDarkFactor'
 $('nightSchedule').addEventListener('change', () => save({ schedule: $('nightSchedule').checked }));
 for (const [id, key] of [['nightStart', 'start'], ['nightEnd', 'end']]) $(id).addEventListener('change', () => save({ [key]: $(id).value }));
 // Page and video dark mode details: plain keys read by the page scripts, defaults matching theirs.
-const pageDefaults = { iframe: 80, image: 85, background: 25, shadow: true, early: true }, videoDefaults = { cap: 100, flash: false, tau: 1, pale: false };
+const pageDefaults = { iframe: 80, image: 85, background: 25, shadow: true, early: true }, videoDefaults = { cap: 100, flash: false, tau: 1, pale: false, glare: 0 };
 async function detail(storageKey, defaults, fields) {
   const current = { ...defaults, ...(await chrome.storage.local.get(storageKey))[storageKey] };
   for (const [id, key, unit] of fields) {
@@ -75,7 +75,7 @@ async function detail(storageKey, defaults, fields) {
   }
 }
 void detail('darkPageOptions', pageDefaults, [['darkIframe', 'iframe', '%'], ['darkImage', 'image', '%'], ['darkBackground', 'background', '%'], ['darkShadow', 'shadow'], ['darkEarly', 'early']]);
-void detail('darkVideoOptions', videoDefaults, [['darkCap', 'cap', '%'], ['darkFlash', 'flash'], ['darkTau', 'tau', 's'], ['darkPale', 'pale']]);
+void detail('darkVideoOptions', videoDefaults, [['darkGlare', 'glare'], ['darkCap', 'cap', '%'], ['darkFlash', 'flash'], ['darkTau', 'tau', 's'], ['darkPale', 'pale']]);
 // The hint names the shortcut the user actually set.
 chrome.commands?.getAll?.().then(commands => {
   const shortcut = commands.find(command => command.name === 'toggle-night')?.shortcut;
