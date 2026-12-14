@@ -1,0 +1,5 @@
+KarmoLab 0.4.5 is a fix and polish update on 0.4.4.
+YouTube: the Shorts channel block button is shown again on YouTube's new Shorts page markup, and now also appears on collaboration Shorts (it blocks the uploading channel, looked up with the same public video information request the extension already uses).
+Video dark mode: bold text is no longer smeared, fewer false positives on photos and skin tones, the background no longer flickers between white and dark while a page inside the video is scrolled, and a new optional glare softening lowers large bright areas. On Chzzk (chzzk.naver.com), when the user has already enabled video dark mode for the site, a button is added to the player's control bar to turn it on or off and to set or clear the protected area without opening the popup.
+No new permissions, host access or remote code compared with 0.4.4. Processing stays local; no frames, pages or lists leave the browser, no analytics.
+Validation: Node tests, block and Shorts regression scripts in Edge with the unpacked extension, and a smoke check on live YouTube and Chzzk pages.
