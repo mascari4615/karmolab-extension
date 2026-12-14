@@ -65,7 +65,7 @@
   function activePlayer(id) {
     let best = null, bestArea = 0;
     for (const node of document.querySelectorAll('ytd-shorts #shorts-player')) {
-      const renderer = node.closest('ytd-reel-video-renderer');
+      const renderer = node.closest(':is(ytd-reel-video-renderer,ytd-reel-video-renderer-cow)');
       const links = renderer ? [...renderer.querySelectorAll('a[href*="/shorts/"]')]
         .map(a => a.getAttribute('href').match(/\/shorts\/([\w-]{11})(?:[/?#]|$)/)?.[1]).filter(Boolean) : [];
       if (links.length && !links.includes(id)) continue;

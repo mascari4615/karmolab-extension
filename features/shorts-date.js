@@ -111,7 +111,7 @@
     let bestArea = 0;
     // 바깥 카드는 영상보다 넓음. 실제 플레이어만 좌표 후보
     for (const v of document.querySelectorAll("ytd-shorts #shorts-player")) {
-      const renderer = v.closest("ytd-reel-video-renderer");
+      const renderer = v.closest(":is(ytd-reel-video-renderer,ytd-reel-video-renderer-cow)");
       const ids = renderer ? Array.from(renderer.querySelectorAll('a[href*="/shorts/"]'))
         .map(a => (a.getAttribute("href") || "").match(/\/shorts\/([\w-]{11})(?:[/?#]|$)/)?.[1])
         .filter(Boolean) : [];

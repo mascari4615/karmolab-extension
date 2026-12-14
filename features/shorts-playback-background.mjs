@@ -8,7 +8,7 @@ export async function nativeShortsPlayback(action, videoId) {
     const nextId = shorts.shortsProcessedSequence?.[nextIndex]?.command?.reelWatchEndpoint?.videoId;
     if (!Number.isInteger(index) || shorts.currentPlayerIndex !== nextIndex || typeof shorts.loadVideo !== 'function'
       || !/^[\w-]{11}$/.test(nextId) || nextId === videoId
-      || !document.querySelector('ytd-reel-video-renderer.kl-block-playback')) return { ok: false };
+      || !document.querySelector(':is(ytd-reel-video-renderer,ytd-reel-video-renderer-cow).kl-block-playback')) return { ok: false };
     // 이전 이동에서 남은 플레이어 번호만 현재 endpoint에 맞춰 native 로더 복구
     shorts.currentPlayerIndex = index;
     shorts.loadVideo(nextIndex);
@@ -18,7 +18,7 @@ export async function nativeShortsPlayback(action, videoId) {
   const started = performance.now();
   while (current() && document.visibilityState === 'visible' && performance.now() - started < 5000) {
     const player = document.querySelector('#shorts-player');
-    const root = player?.closest('ytd-reel-video-renderer');
+    const root = player?.closest(':is(ytd-reel-video-renderer,ytd-reel-video-renderer-cow)');
     if (root?.classList.contains('kl-block-playback')) return { ok: false };
     if (player?.getVideoData?.().video_id === videoId && typeof player.playVideo === 'function') {
       player.playVideo();

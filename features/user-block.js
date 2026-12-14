@@ -121,7 +121,7 @@
   }
   const indexRecords = () => { blockedIds = new Set(Object.values(records).flatMap(record => record.ids || [])); };
   const blocked = id => blockedIds.has(id);
-  const isShort = root => root.matches('ytd-reel-item-renderer,yt-shorts-lockup-view-model,ytm-shorts-lockup-view-model,ytd-reel-video-renderer');
+  const isShort = root => root.matches('ytd-reel-item-renderer,yt-shorts-lockup-view-model,ytm-shorts-lockup-view-model,:is(ytd-reel-video-renderer,ytd-reel-video-renderer-cow)');
   function videoId(root) {
     return root.querySelector('a[href*="/shorts/"],a[href*="/watch?"]')?.getAttribute('href')?.match(/(?:\/shorts\/|[?&]v=)([\w-]{11})/)?.[1];
   }
@@ -370,7 +370,7 @@
     let notice = root.querySelector(':scope > .kl-block-notice');
     if (hide) {
       root.querySelectorAll('video').forEach(video => {
-        if (root.matches('ytd-reel-video-renderer') && !activeShort(root)) return;
+        if (root.matches(':is(ytd-reel-video-renderer,ytd-reel-video-renderer-cow)') && !activeShort(root)) return;
         if (pending && !video.paused) pausedForCheck.set(video, videoId(root));
         if (!pending) pausedForCheck.delete(video);
         video.pause();
@@ -467,7 +467,7 @@
         const actions = root.querySelector('#action-buttons #toolbar') || root.querySelector('#action-buttons');
         addButton(root, person, actions || root.querySelector('#main') || root, true, 'comment');
       }
-      for (const root of document.querySelectorAll('ytd-reel-video-renderer')) {
+      for (const root of document.querySelectorAll(':is(ytd-reel-video-renderer,ytd-reel-video-renderer-cow)')) {
         const bar = root.querySelector('yt-reel-channel-bar-view-model');
         const direct = bar && owner(bar, 'a[href]');
         const needsOwner = Boolean(enabled && blockedIds.size);
@@ -519,7 +519,7 @@
     scheduled = true;
     setTimeout(() => { scheduled = false; scan(); }, 32);
   }
-  const observedContent = cards + ',' + comments + ',' + shelves + ',ytd-channel-renderer,ytd-reel-video-renderer,ytd-watch-flexy';
+  const observedContent = cards + ',' + comments + ',' + shelves + ',ytd-channel-renderer,:is(ytd-reel-video-renderer,ytd-reel-video-renderer-cow),ytd-watch-flexy';
   const observer = new MutationObserver(changes => {
     if (changes.some(change => (change.target.nodeType === 1 ? change.target : change.target.parentElement)?.closest(observedContent)
       || [...change.addedNodes, ...change.removedNodes].some(node => node.nodeType === 1 && (node.matches(observedContent) || node.querySelector(observedContent))))) schedule();
@@ -554,7 +554,7 @@
   document.addEventListener('play', event => {
     const root = event.target.closest?.('.kl-block-playback');
     if (!root) return;
-    if (root.matches('ytd-reel-video-renderer') && !activeShort(root)) return;
+    if (root.matches(':is(ytd-reel-video-renderer,ytd-reel-video-renderer-cow)') && !activeShort(root)) return;
     if (checkingPlayback.has(root)) pausedForCheck.set(event.target, videoId(root));
     event.target.pause();
   }, true);
