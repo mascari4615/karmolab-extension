@@ -6,13 +6,20 @@
   if (globalThis.karmoDarkVideo) return;
   const KEY = 'darkVideoSites', host = location.hostname, MW = 160, MH = 96;
   const VS = 'attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}';
-  // pass 1 (160x96): r = bright neutral fraction, g = 1 for a text-like texel (mostly bright with a little dark neutral detail)
+  // pass 1 (160x96): r = bright neutral fraction, g = 1 for a text-like texel (mostly bright with a little dark neutral detail), b = light skin fraction
   // tol = how far from grey still counts as a page colour (cream pages need more)
   const FS_MASK = `precision mediump float;varying vec2 uv;uniform sampler2D t;uniform vec2 st;uniform float tol;
-void main(){vec2 a=vec2(0.);for(int y=0;y<8;y++)for(int x=0;x<8;x++){vec3 c=texture2D(t,uv+(vec2(float(x),float(y))-3.5)*st).rgb;
+void main(){vec2 a=vec2(0.);float sk=0.;for(int y=0;y<8;y++)for(int x=0;x<8;x++){vec3 c=texture2D(t,uv+(vec2(float(x),float(y))-3.5)*st).rgb;
 float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),L=dot(c,vec3(.2126,.7152,.0722)),n=step(mx-mn,tol);
-a+=vec2(step(.78,L)*n,step(L,.55)*n);}
-float br=a.x/64.,dk=a.y/64.;gl_FragColor=vec4(br,step(.3,br)*step(.04,dk)*step(dk,.4),0.,1.);}`;
+a+=vec2(step(.78,L)*n,step(L,.55)*n);
+float w=c.r-c.b,h=(c.g-c.b)/max(w,.001);sk+=step(.14,w)*step(c.g,c.r)*step(.2,h)*step(h,.5)*step(.5,L);}
+float br=a.x/64.,dk=a.y/64.;gl_FragColor=vec4(br,step(.3,br)*step(.04,dk)*step(dk,.4),sk/64.,1.);}`;
+  // page region (160x96, four separable passes): texels with enough bright neutral, then closed (grow, shrink), so the
+  // inside of a thick glyph or a narrow tinted row counts as page. g carries the bright share of the wide neighbourhood, which
+  // keeps white lettering on a dark box out. e = 0 grows, 1 shrinks; f = 1 on the first pass (share still in r)
+  const FS_REGION = `precision mediump float;varying vec2 uv;uniform sampler2D s;uniform vec2 d;uniform float e,f;
+void main(){float lo=1.,hi=0.,w=0.;for(int i=-8;i<=8;i++){vec4 t=texture2D(s,uv+d*float(i));w+=mix(t.g,t.r,f);if(i>=-3&&i<=3){float v=step(.45,t.r);lo=min(lo,v);hi=max(hi,v);}}
+gl_FragColor=vec4(mix(hi,lo,e),mix(w/17.,texture2D(s,uv).g,e),0.,1.);}`;
   // pass 2 (20x12): g = fraction of text-like texels in an 8x8 block
   const FS_BLOCK = `precision mediump float;varying vec2 uv;uniform sampler2D m;uniform vec2 mpx;
 void main(){float g=0.,w=0.;for(int y=0;y<8;y++)for(int x=0;x<8;x++){vec4 s=texture2D(m,uv+(vec2(float(x),float(y))-3.5)*mpx);g+=s.g;w+=s.r;}gl_FragColor=vec4(0.,g/64.,w/64.,1.);}`;
@@ -31,14 +38,21 @@ precision mediump float;
 uniform sampler2D a,d;uniform float k;
 void main(){vec4 p=texture2D(a,vec2(.5));float prev=p.r+p.g/255.,v=clamp(mix(prev,texture2D(d,vec2(.5)).r,k),0.,1.),h=floor(v*255.+.001)/255.;gl_FragColor=vec4(h,clamp((v-h)*255.,0.,1.),0.,1.);}`;
   // after darkening: a sudden jump above the slow mean is scaled down (flash guard), then highlights above the knee bend towards the cap
-  const FS_MAIN = `precision mediump float;varying vec2 uv;uniform sampler2D t,m,e,ad,lm;uniform vec2 mpx,capv;uniform vec4 guard;uniform float fl;
-void main(){vec3 c=texture2D(t,uv).rgb;float br=0.;
-for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)br+=texture2D(m,uv+vec2(float(x),float(y))*mpx*2.5).r;br/=9.;
+  const FS_MAIN = `precision mediump float;varying vec2 uv;uniform sampler2D t,m,e,ad,lm,sk;uniform vec2 mpx,capv;uniform vec4 guard;uniform float fl;
+void main(){vec3 c=texture2D(t,uv).rgb;vec2 rg=texture2D(m,uv).rg;float br=rg.r*smoothstep(.15,.3,rg.g);
+// the region is one texel coarse: a pixel that is itself page white may look 1.5 texels further, so no bright rim stays at page edges
+if(min(c.r,min(c.g,c.b))>.75&&max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b))<.1)for(int y=-1;y<=1;y+=2)for(int x=-1;x<=1;x+=2){vec2 q=texture2D(m,uv+vec2(float(x),float(y))*mpx*1.5).rg;br=max(br,q.r*smoothstep(.15,.3,q.g));}
 vec2 ev=texture2D(e,vec2(.5)).rg;float gate=ev.r*smoothstep(.10,.18,ev.g),f=.015;
 float inside=smoothstep(guard.x-f,guard.x,uv.x)*(1.-smoothstep(guard.z,guard.z+f,uv.x))*smoothstep(guard.y-f,guard.y,uv.y)*(1.-smoothstep(guard.w,guard.w+f,uv.y));
-float k=smoothstep(.35,.6,br)*smoothstep(.06,.18,gate)*(1.-inside);
-float Y=dot(c,vec3(.2126,.7152,.0722)),Yn=.09+(1.-Y)*.84;vec3 inv=c*(Yn/max(Y,.04));float mv=max(inv.r,max(inv.g,inv.b));
-if(mv>1.)inv=mix(vec3(Yn),inv/mv,.7);
+float k=smoothstep(.3,.7,br)*smoothstep(.06,.18,gate)*(1.-inside);
+// light skin (an orange patch, not a single fringe pixel) stays as it is, also inside a page: a face next to white hair must not turn brown
+k*=1.-smoothstep(.25,.5,texture2D(sk,uv).b)*smoothstep(.05,.09,c.r-c.b)*smoothstep(-.03,0.,c.r-c.g);
+// a coloured pixel with no page white around it belongs to a picture, even where the closed region runs over it
+float raw=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)raw+=texture2D(sk,uv+vec2(float(x),float(y))*mpx*2.5).r;
+k*=1.-smoothstep(.09,.15,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)))*(1.-smoothstep(.08,.25,raw/9.));
+float Y=dot(c,vec3(.2126,.7152,.0722)),Yn=.09+(1.-Y)*.84;
+// move brightness only and keep the colour difference: scaling a near-black pixel up would blow its compression noise into rainbow specks
+vec3 ch=c-Y;float hi=max(ch.r,max(ch.g,ch.b)),lo=min(ch.r,min(ch.g,ch.b));vec3 inv=Yn+ch*min(1.,min((1.-Yn)/max(hi,.001),Yn/max(-lo,.001)));
 vec4 a=texture2D(ad,vec2(.5));float cur=texture2D(lm,vec2(.5)).r,ref=a.r+a.g/255.,gain=mix(1.,clamp((ref+.15)/max(cur,.001),.4,1.),fl);vec3 o=mix(c*gain,inv,k);
 float Yo=dot(o,vec3(.2126,.7152,.0722)),r=capv.y-capv.x;if(Yo>capv.x)o*=(capv.x+r*(1.-exp(-(Yo-capv.x)/max(r,.001))))/Yo;
 gl_FragColor=vec4(o,1.);}`;
@@ -91,7 +105,7 @@ gl_FragColor=vec4(o,1.);}`;
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     const DW = MW >> 3, DH = MH >> 3;
-    g = { w, h, src: target(0, 0), mask: target(MW, MH), blk: target(DW, DH), count: target(1, 1), pMask: program(FS_MASK), pBlock: program(FS_BLOCK), pCount: program(FS_COUNT), pMain: program(FS_MAIN), pAdapt: program(FS_ADAPT), pLum: program(FS_LUM), lum: target(1, 1), adapt: [target(1, 1), target(1, 1)], flip: 0, fresh: true, active: false, low: 0, last: -Infinity, prev: -Infinity };
+    g = { w, h, src: target(0, 0), mask: target(MW, MH), reg: [target(MW, MH), target(MW, MH)], pRegion: program(FS_REGION), blk: target(DW, DH), count: target(1, 1), pMask: program(FS_MASK), pBlock: program(FS_BLOCK), pCount: program(FS_COUNT), pMain: program(FS_MAIN), pAdapt: program(FS_ADAPT), pLum: program(FS_LUM), lum: target(1, 1), adapt: [target(1, 1), target(1, 1)], flip: 0, fresh: true, active: false, low: 0, last: -Infinity, prev: -Infinity };
   }
   const u = (p, n) => gl.getUniformLocation(p, n);
   function pass(prog, out, bind) {
@@ -134,6 +148,10 @@ gl_FragColor=vec4(o,1.);}`;
   function analyze() {
     gl.useProgram(g.pMask); gl.uniform2f(u(g.pMask, 'st'), 1 / MW / 8, 1 / MH / 8); gl.uniform1f(u(g.pMask, 'tol'), vopt.pale ? .2 : .07);
     pass(g.pMask, g.mask, [[0, g.src.tex, 't']]);
+    [[g.mask, 0, 1, 0], [g.reg[0], 1, 0, 0], [g.reg[1], 0, 1, 1], [g.reg[0], 1, 0, 1]].forEach(([from, x, y, shrink], i) => {
+      gl.useProgram(g.pRegion); gl.uniform2f(u(g.pRegion, 'd'), x ? 1 / MW : 0, y ? 1 / MH : 0); gl.uniform1f(u(g.pRegion, 'e'), shrink); gl.uniform1f(u(g.pRegion, 'f'), i ? 0 : 1);
+      pass(g.pRegion, g.reg[i & 1], [[1, from.tex, 's']]);
+    });
     gl.useProgram(g.pBlock); gl.uniform2f(u(g.pBlock, 'mpx'), 1 / MW, 1 / MH);
     pass(g.pBlock, g.blk, [[1, g.mask.tex, 'm']]);
     gl.useProgram(g.pCount); gl.uniform2f(u(g.pCount, 'dn'), g.blk.w, g.blk.h);
@@ -150,7 +168,7 @@ gl_FragColor=vec4(o,1.);}`;
     const cap = vopt.cap / 100;
     gl.useProgram(g.pMain); gl.uniform2f(u(g.pMain, 'mpx'), 1 / MW, 1 / MH); gl.uniform4f(u(g.pMain, 'guard'), ...guard);
     gl.uniform2f(u(g.pMain, 'capv'), cap >= 1 ? 2 : Math.max(.4, cap - .25), cap); gl.uniform1f(u(g.pMain, 'fl'), vopt.flash ? 1 : 0);
-    pass(g.pMain, null, [[0, g.src.tex, 't'], [1, g.mask.tex, 'm'], [2, g.count.tex, 'e'], [3, g.adapt[g.flip].tex, 'ad'], [4, g.lum.tex, 'lm']]);
+    pass(g.pMain, null, [[0, g.src.tex, 't'], [1, g.reg[1].tex, 'm'], [2, g.count.tex, 'e'], [3, g.adapt[g.flip].tex, 'ad'], [4, g.lum.tex, 'lm'], [5, g.mask.tex, 'sk']]);
   }
   function place() {
     const s = getComputedStyle(video);
