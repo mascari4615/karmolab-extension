@@ -61,11 +61,27 @@ const firstHref = async (page, selector) => {
   try {
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker', { timeout: 20000 });
     const page = context.pages()[0];
+    // what the owner lookup answered, to tell a refused runner from a broken button
+    page.on('response', async response => {
+      if (!response.url().includes('/youtubei/v1/player')) return;
+      const data = await response.json().catch(() => null);
+      console.log(`  player lookup ${response.status()} ${data?.playabilityStatus?.status} channel=${Boolean(data?.videoDetails?.channelId)}`);
+    });
     const subscribe = scope => () => page.locator(scope + ' button:visible').filter({ hasText: /^구독$/ }).first();
 
     await visit(['shorts-block', 'shorts-date', 'shorts-count'], async () => {
       await page.goto('https://www.youtube.com/results?search_query=shorts', { waitUntil: 'domcontentloaded' });
-      await page.goto('https://www.youtube.com' + await firstHref(page, 'a[href^="/shorts/"]'), { waitUntil: 'domcontentloaded' });
+      await firstHref(page, 'a[href^="/shorts/"]');
+      const hrefs = [...new Set(await page.locator('a[href^="/shorts/"]').evaluateAll(links => links.map(link => link.getAttribute('href'))))].slice(0, 6);
+      // A collaboration Short has no channel link: its owner comes from a video lookup that data center addresses
+      // (the CI runner) are refused, so judge a plain one. The collaboration case is covered by verify-user-block.
+      for (const href of hrefs) {
+        await page.goto('https://www.youtube.com' + href, { waitUntil: 'domcontentloaded' });
+        const bar = page.locator('yt-reel-channel-bar-view-model:visible').first();
+        await bar.waitFor({ timeout: 20000 }).catch(() => {});
+        if (await bar.locator('a[href]').count()) break;
+        console.log(`  ${href}: no channel link, trying the next Short`);
+      }
       await look(page, 'shorts-block', subscribe('ytd-shorts'), () => page.locator('.kl-block-button--shorts:visible').first());
       await look(page, 'shorts-date', subscribe('ytd-shorts'), () => page.locator('.karmolab-shorts-date:visible').first());
       await look(page, 'shorts-count', subscribe('ytd-shorts'), () => page.locator('.karmolab-shorts-count:visible').first());
