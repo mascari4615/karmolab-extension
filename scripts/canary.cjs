@@ -1,0 +1,100 @@
+// Canary: do the extension's controls still attach to the real YouTube and Chzzk pages?
+// Sites rename their elements without notice and the extension then goes quiet (Shorts block button, 2026-12-14).
+// Each check first waits for something of the site's own that does not depend on our selectors. If that never shows
+// (consent wall, bot check, offline) the check is UNKNOWN; if it shows and our control does not, it is FAIL.
+// Exit code: 0 no FAIL, 1 some FAIL, 2 nothing could be seen at all. No sign-in, no clicks on anything that writes.
+//   PLAYWRIGHT_MODULE=<path> node scripts/canary.cjs        CANARY_ROOT=<folder> checks another copy of the extension
+const { mkdtempSync, mkdirSync, cpSync, readFileSync, writeFileSync, rmSync, appendFileSync } = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const root = path.resolve(process.env.CANARY_ROOT || path.join(__dirname, '..'));
+const output = path.resolve(process.env.VERIFY_OUTPUT || path.join(__dirname, '..', 'dist', 'canary'));
+const CHZZK = 'https://chzzk.naver.com/*';
+const results = [];
+
+async function look(page, name, landmark, ours, timeout = 30000) {
+  let status = 'UNKNOWN';
+  try {
+    await landmark().waitFor({ state: 'visible', timeout });
+    status = 'FAIL';
+    await ours().waitFor({ state: 'visible', timeout: 25000 });
+    status = 'PASS';
+  } catch (error) {
+    await page.screenshot({ path: path.join(output, name + '.png') }).catch(() => {});
+    console.log(`  ${name}: ${error.message.split('\n')[0]}`);
+  }
+  results.push({ name, status });
+}
+// A page that does not even load is UNKNOWN for its checks, not a crash of the whole run.
+async function visit(names, run) {
+  try { await run(); }
+  catch (error) {
+    console.log(`  ${names.join(', ')}: ${error.message.split('\n')[0]}`);
+    for (const name of names) if (!results.some(result => result.name === name)) results.push({ name, status: 'UNKNOWN' });
+  }
+}
+const firstHref = async (page, selector) => {
+  const link = page.locator(selector).first();
+  await link.waitFor({ state: 'attached', timeout: 30000 });
+  return link.getAttribute('href');
+};
+
+(async () => {
+  const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'kl-canary-'));
+  const extension = path.join(tmp, 'extension');
+  mkdirSync(extension); mkdirSync(output, { recursive: true });
+  for (const file of ['features', 'dev', 'background.mjs', '_locales', 'icons', 'popup.html', 'popup.js']) cpSync(path.join(root, file), path.join(extension, file), { recursive: true });
+  // the Chzzk permission is granted by the user in real use; here the throwaway copy asks for it up front
+  const manifest = JSON.parse(readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+  manifest.host_permissions = [...(manifest.host_permissions || []), CHZZK];
+  writeFileSync(path.join(extension, 'manifest.json'), JSON.stringify(manifest));
+  const context = await chromium.launchPersistentContext(path.join(tmp, 'profile'), {
+    channel: 'msedge', headless: true, ignoreDefaultArgs: ['--disable-extensions'], locale: 'ko-KR', viewport: { width: 1500, height: 900 },
+    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--autoplay-policy=no-user-gesture-required'],
+  });
+  try {
+    const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker', { timeout: 20000 });
+    const page = context.pages()[0];
+    const subscribe = scope => () => page.locator(scope + ' button:visible').filter({ hasText: /^구독$/ }).first();
+
+    await visit(['shorts-block', 'shorts-date', 'shorts-count'], async () => {
+      await page.goto('https://www.youtube.com/results?search_query=shorts', { waitUntil: 'domcontentloaded' });
+      await page.goto('https://www.youtube.com' + await firstHref(page, 'a[href^="/shorts/"]'), { waitUntil: 'domcontentloaded' });
+      await look(page, 'shorts-block', subscribe('ytd-shorts'), () => page.locator('.kl-block-button--shorts:visible').first());
+      await look(page, 'shorts-date', subscribe('ytd-shorts'), () => page.locator('.karmolab-shorts-date:visible').first());
+      await look(page, 'shorts-count', subscribe('ytd-shorts'), () => page.locator('.karmolab-shorts-count:visible').first());
+    });
+    await visit(['search-block'], async () => {
+      await page.goto('https://www.youtube.com/results?search_query=veritasium', { waitUntil: 'domcontentloaded' });
+      await look(page, 'search-block', () => page.locator('a#video-title:visible, a[href^="/watch"]:visible').first(), () => page.locator('.kl-block-button--card').first());
+    });
+    await visit(['watch-block', 'comment-block', 'panel-button'], async () => {
+      await page.goto('https://www.youtube.com/watch?v=NiCgcUTL9_Q', { waitUntil: 'domcontentloaded' });
+      await look(page, 'watch-block', subscribe('ytd-watch-flexy'), () => page.locator('ytd-watch-flexy .kl-block-button--channel:visible').first());
+      await look(page, 'panel-button', subscribe('ytd-watch-flexy'), () => page.locator('#kl-panel-trigger:visible'));
+      await page.mouse.wheel(0, 900);
+      await look(page, 'comment-block', () => page.locator('#comments #contents > *:visible').first(), () => page.locator('#comments .kl-block-button--comment').first());
+    });
+    await visit(['chzzk-dark-button'], async () => {
+      await worker.evaluate(match => chrome.scripting.registerContentScripts([{ id: 'darkv-canary', matches: [match], js: ['features/dark-mode-video.js', 'features/dark-video-button.js'], runAt: 'document_idle' }]), CHZZK);
+      await page.goto('https://chzzk.naver.com/lives', { waitUntil: 'domcontentloaded' });
+      await page.goto('https://chzzk.naver.com' + await firstHref(page, 'a[href^="/live/"]'), { waitUntil: 'domcontentloaded' });
+      // high quality asks for Naver's own extension first
+      await page.getByRole('button', { name: /설치없이/ }).click({ timeout: 20000 }).catch(() => {});
+      // an ad plays first, without the player's button row
+      await page.locator('.pzp-pc__bottom-buttons-right').first().waitFor({ state: 'attached', timeout: 60000 }).catch(() => {});
+      await page.mouse.move(600, 400);
+      await look(page, 'chzzk-dark-button', () => page.locator('.pzp-pc__bottom-buttons-right, [class*="player"] video').first(),
+        () => page.locator('[data-kl-dark-button]'));
+    });
+  } finally {
+    await context.close();
+    rmSync(tmp, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 });
+  }
+  const failed = results.filter(result => result.status === 'FAIL'), seen = results.filter(result => result.status !== 'UNKNOWN');
+  const table = results.map(result => `${result.status.padEnd(7)} ${result.name}`).join('\n');
+  console.log(table);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, '```\n' + table + '\n```\n');
+  process.exitCode = failed.length ? 1 : seen.length ? 0 : 2;
+})().catch(error => { console.error(error); process.exitCode = 2; });
