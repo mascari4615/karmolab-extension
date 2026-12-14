@@ -47,10 +47,11 @@ const output = process.env.VERIFY_OUTPUT || path.join(root, 'dist', 'verify-user
       if (result.result.value) extensionId = result.result.value;
     }
     assert.ok(extensionId, 'real extension isolated world');
-    await page.goto(`chrome-extension://${extensionId}/popup.html`);
-    await page.locator('#blockedList button').waitFor();
+    await page.goto(`chrome-extension://${extensionId}/features/youtube-settings.html`);
+    await page.getByRole('tab', { name: '필터와 차단' }).click();
+    await page.locator('#blocked button').waitFor();
     await page.screenshot({ path: path.join(output, 'popup.png') });
-    console.log(JSON.stringify({ author, extensionId, blockedUsers: await page.locator('#blockedList li').count() }));
+    console.log(JSON.stringify({ author, extensionId, blockedUsers: await page.locator('#blocked li').count() }));
     await page.goto('https://www.youtube.com/results?search_query=veritasium', { waitUntil: 'domcontentloaded' });
     await page.locator('ytd-video-renderer').first().waitFor({ state: 'attached' });
     if (author.toLowerCase().includes('veritasium')) {
@@ -58,9 +59,10 @@ const output = process.env.VERIFY_OUTPUT || path.join(root, 'dist', 'verify-user
       console.log('PASS: real comment click -> real storage -> search videos hidden');
     }
     await page.screenshot({ path: path.join(output, 'search-blocked.png') });
-    await page.goto(`chrome-extension://${extensionId}/popup.html`);
-    await page.locator('#blockedList button').click();
-    await page.waitForFunction(() => document.querySelectorAll('#blockedList li').length === 0);
+    await page.goto(`chrome-extension://${extensionId}/features/youtube-settings.html`);
+    await page.getByRole('tab', { name: '필터와 차단' }).click();
+    await page.locator('#blocked button').click();
+    await page.waitForFunction(() => document.querySelectorAll('#blocked li').length === 0);
     console.log('PASS: real extension popup unblock');
     await page.goto('https://www.youtube.com/results?search_query=veritasium+shorts', { waitUntil: 'domcontentloaded' });
     const shortLink = page.locator('a[href^="/shorts/"]').first();

@@ -64,24 +64,24 @@ if (require.main === module) (async () => {
     await navigate(ID);
     await page.waitForFunction(() => document.querySelector('.karmolab-shorts-count')?.textContent.startsWith('오늘 2개 / 3회 / '));
     const popup = await context.newPage();
-    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-    await popup.locator('#shortsCountMode:not([disabled])').waitFor();
+    await popup.goto(`chrome-extension://${extensionId}/features/youtube-settings.html`);
+    await popup.locator('#countMode:not([disabled])').waitFor();
     await popup.setViewportSize({ width: 320, height: 800 });
     for (const [mode, expected] of [['unique', '오늘 2개'], ['views', '오늘 3회'], ['both', '오늘 2개 / 3회']]) {
       await popup.bringToFront();
-      await popup.locator('#shortsCountMode').selectOption(mode);
-      await popup.locator('#shortsCountMode:not([disabled])').waitFor();
+      await popup.locator('#countMode').selectOption(mode);
+      await popup.locator('#countMode:not([disabled])').waitFor();
       await page.bringToFront();
       await page.waitForFunction(text => document.querySelector('.karmolab-shorts-count')?.textContent.startsWith(text + ' / '), expected);
     }
     await popup.bringToFront();
-    await popup.locator('#shortsWatchTime').press('Space');
-    await popup.locator('#shortsWatchTime:not([disabled])').waitFor();
+    await popup.locator('#watchTime').press('Space');
+    await popup.locator('#watchTime:not([disabled])').waitFor();
     await page.bringToFront();
     await page.waitForFunction(() => document.querySelector('.karmolab-shorts-count')?.textContent === '오늘 2개 / 3회');
     await popup.bringToFront();
-    await popup.locator('#shortsWatchTime').press('Space');
-    await popup.locator('#shortsWatchTime:not([disabled])').waitFor();
+    await popup.locator('#watchTime').press('Space');
+    await popup.locator('#watchTime:not([disabled])').waitFor();
     await popup.evaluate(async () => {
       const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
       const start = Date.now() - 24 * 60000;

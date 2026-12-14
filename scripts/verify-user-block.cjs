@@ -8,13 +8,13 @@ const channel = 'UCaaaaaaaaaaaaaaaaaaaaaa';
 let source = readFileSync(process.env.USER_BLOCK_SOURCE || path.join(root, 'features/user-block.js'), 'utf8');
 if (process.env.VERIFY_MUTATION === '1') source = source.replace('const blocked = id =>', 'const blocked = id => false &&');
 const messages = JSON.parse(readFileSync(path.join(root, '_locales/ko/messages.json'), 'utf8'));
-const fixture = `<!doctype html><html lang="ko"><meta charset="utf-8"><body style="font:16px Arial">
+let fixture = `<!doctype html><html lang="ko"><meta charset="utf-8"><body style="font:16px Arial">
 <ytd-video-renderer id="blockedVideo"><ytd-channel-name><a href="/@test">같은 이름</a></ytd-channel-name>차단할 영상</ytd-video-renderer>
 <ytd-video-renderer id="otherVideo"><ytd-channel-name><a href="/@other">같은 이름</a></ytd-channel-name>남길 영상</ytd-video-renderer>
 <ytm-shorts-lockup-view-model id="shortCard"><a href="/shorts/abcdefghijk">쇼츠 썸네일</a></ytm-shorts-lockup-view-model>
 <ytd-comment-thread-renderer id="thread"><ytd-comment-view-model id="comment"><div id="header-author"><a id="author-text" href="/@test">@test</a></div>차단할 댓글<div id="action-buttons"><div id="toolbar"><button>답글</button></div></div></ytd-comment-view-model><div>답글 포함</div></ytd-comment-thread-renderer>
 <ytd-comment-thread-renderer id="otherThread"><ytd-comment-view-model><a id="author-text" href="/@other">@other</a>남길 댓글</ytd-comment-view-model><ytd-comment-view-model id="reply"><a id="author-text" href="/@test">@test</a>차단할 답글</ytd-comment-view-model></ytd-comment-thread-renderer>
-<ytd-reel-video-renderer style="display:block;width:300px;height:170px"><yt-reel-channel-bar-view-model style="display:flex;align-items:center"><a href="/@test">@test</a><div class="ytReelChannelBarViewModelReelSubscribeButton"><button>구독</button></div></yt-reel-channel-bar-view-model><video></video></ytd-reel-video-renderer>
+<ytd-reel-video-renderer style="display:block;width:300px;height:170px"><yt-reel-channel-bar-view-model style="display:flex;align-items:center"><a href="/@test">@test</a><div class="ytReelChannelBarViewModelReelSubscribeButton"><button>구독</button></div></yt-reel-channel-bar-view-model><a href="/shorts/reelvideo01">영상 링크</a><video></video></ytd-reel-video-renderer>
 </body></html>`;
 
 async function setup(page) {
@@ -34,18 +34,18 @@ async function setup(page) {
           },
           remove: async key => { delete local[key]; sessionStorage.setItem('kl-fixture', JSON.stringify(local)); changed({ [key]: {} }); },
         },
-        sync: { get: (defaults, callback) => callback(defaults), set: async () => {} },
+        sync: { get: (defaults, callback) => callback ? callback(defaults) : Promise.resolve(defaults), set: async () => {} },
         onChanged: { addListener: fn => listeners.push(fn) },
       },
     };
   }, { messages });
   await page.route('https://www.youtube.com/**', route => {
     const url = route.request().url();
-    if (url.includes('/youtubei/')) return route.fulfill({ json: { videoDetails: { channelId: channel, author: '@test' } } });
+    if (url.includes('/youtubei/')) return route.fulfill({ json: { videoDetails: { videoId: route.request().postDataJSON()?.videoId, channelId: channel, author: '@test' } } });
     if (url.includes('/@test')) return route.fulfill({ body: `{"externalId":"${channel}"}` });
     if (url.includes('/fixture')) return route.fulfill({ body: fixture, contentType: 'text/html' });
-    if (url.endsWith('/popup.js')) return route.fulfill({ body: readFileSync(path.join(root, 'popup.js'), 'utf8'), contentType: 'application/javascript' });
-    if (url.includes('/popup')) return route.fulfill({ body: readFileSync(path.join(root, 'popup.html'), 'utf8'), contentType: 'text/html' });
+    const file = new URL(url).pathname.match(/^\/features\/([\w-]+\.(html|js))$/);
+    if (file) return route.fulfill({ body: readFileSync(path.join(root, 'features', file[1])), contentType: file[2] === 'js' ? 'application/javascript' : 'text/html; charset=utf-8' });
     if (url.includes('/icons/')) return route.fulfill({ body: readFileSync(path.join(root, 'icons', path.basename(url))), contentType: 'image/png' });
     return route.fulfill({ body: '' });
   });
@@ -53,6 +53,7 @@ async function setup(page) {
 async function loadFixture(page) {
   await page.goto('https://www.youtube.com/fixture');
   await page.addStyleTag({ path: path.join(root, 'features/user-block.css') });
+  await page.addScriptTag({ path: path.join(root, 'features/control-icons.js') });
   await page.addScriptTag({ path: path.join(root, 'features/block-undo.js') });
   await page.addScriptTag({ content: source });
   await page.locator('#comment .kl-block-button').waitFor({ state: 'attached' });
@@ -117,19 +118,26 @@ async function loadFixture(page) {
       document.body.append(node);
     });
     await page.waitForFunction(() => getComputedStyle(document.querySelector('#dynamic')).display === 'none');
-    await page.goto('https://www.youtube.com/popup');
-    await page.locator('#blockedList button').waitFor();
+    await page.goto('https://www.youtube.com/features/youtube-settings.html');
+    await page.getByRole('tab', { name: '필터와 차단' }).click();
+    await page.locator('#blocked button').waitFor();
     await page.screenshot({ path: path.join(output, 'popup.png') });
-    await page.locator('#blockedList button').focus();
+    await page.locator('#blocked button').focus();
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => document.querySelectorAll('#blockedList li').length === 0);
+    await page.waitForFunction(() => document.querySelectorAll('#blocked li').length === 0);
     await loadFixture(page);
     assert.equal(await page.locator('#thread').isVisible(), true, 'unblock restores');
     await page.evaluate(() => { window.failSave = true; });
     await page.locator('#comment .kl-block-button').click();
     await page.getByRole('button', { name: '차단 재시도', exact: true }).waitFor();
     assert.equal(await page.locator('#thread').isVisible(), true, 'failed save keeps content');
+    // YouTube 의 새 쇼츠 껍데기 태그에서도 같은 버튼과 가림
+    fixture = fixture.replace(/ytd-reel-video-renderer/g, 'ytd-reel-video-renderer-cow');
+    await page.evaluate(() => sessionStorage.removeItem('kl-fixture'));
+    await loadFixture(page);
+    await page.locator('ytd-reel-video-renderer-cow .ytReelChannelBarViewModelReelSubscribeButton + .kl-block-button--shorts').click();
+    await page.locator('ytd-reel-video-renderer-cow .kl-block-notice').waitFor();
     assert.deepEqual(errors, []);
-    console.log('PASS: action-row placement, Subscribe sibling, light/dark contrast colors, 36px channel target, keyboard focus, block/unblock/reblock, same-name isolation, replies, Shorts metadata, playback cover, persistence, toggle, dynamic DOM, popup keyboard unblock, save failure; page errors 0');
+    console.log('PASS: action-row placement, Subscribe sibling, light/dark contrast colors, 36px channel target, keyboard focus, block/unblock/reblock, same-name isolation, replies, Shorts metadata, playback cover, persistence, toggle, dynamic DOM, settings keyboard unblock, save failure, -cow Shorts tag; page errors 0');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
