@@ -42,7 +42,7 @@
 .kn-colors button::after { content: ""; width: 22px; height: 22px; background: var(--c); }
 #namesSection .kn-colors button[aria-pressed="true"] { border-color: var(--kl-text); }
 .kn-line { display: flex; gap: 8px; }
-#namesSection .kn-line button { flex: 1; text-align: center; border: 1px solid var(--kl-line); min-height: 40px; }
+#namesSection .kn-line button { flex: 1; text-align: center; border: 1px solid var(--kl-line); }
 #namesSection .kn-line button[aria-pressed="true"] { background: #353535; font-weight: 650; }
 .kn-site label { display: flex; align-items: center; justify-content: space-between; min-height: var(--row); padding: 0 16px; }
 #namesSection table { width: calc(100% - 32px); margin: 4px 16px 0; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -55,3 +55,4 @@
 #namesSection .kn-undo button { padding: 0 16px; font-weight: 650; border-left: 1px solid #bbb; }
 #namesSection .kn-undo button:hover { background: #fff; }
 #namesSection [hidden] { display: none !important; }
+@media (pointer: coarse) { #namesSection .kn-solid { min-height: 44px; } #namesSection .kn-page button { min-width: 44px; } }

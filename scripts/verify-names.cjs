@@ -1,6 +1,6 @@
 // Names list in a real browser on made-up YouTube and Arca pages (no network): turning on without a reload, colours,
 // hiding, the heart, blocking through the older code, page changes, failure states, the trial, and an extension update.
-// node scripts/verify-names.cjs [scenario ...]
+// node scripts/verify-names.cjs [scenario ...]. VERIFY_BROWSER=msedge runs it in Edge.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const { mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync } = require('node:fs');
 const path = require('node:path'), os = require('node:os'), assert = require('node:assert/strict');
@@ -25,7 +25,7 @@ async function launch() {
   for (const file of ['features', 'dev', 'background.mjs', '_locales', 'icons', 'popup.html', 'popup.js']) cpSync(path.join(root, file), path.join(extension, file), { recursive: true });
   const manifest = JSON.parse(readFileSync(path.join(root, 'manifest.json'), 'utf8')); manifest.host_permissions = ['https://*/*', 'http://*/*']; // the permission prompt cannot be clicked in a test
   const write = version => writeFileSync(path.join(extension, 'manifest.json'), JSON.stringify({ ...manifest, version })); write('9.0.1');
-  const context = await chromium.launchPersistentContext(path.join(tmp, 'profile'), { channel: 'chromium', headless: true, locale: 'ko-KR', ignoreDefaultArgs: ['--disable-extensions'], args: ['--enable-unsafe-extension-debugging', `--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
+  const context = await chromium.launchPersistentContext(path.join(tmp, 'profile'), { channel: process.env.VERIFY_BROWSER || 'chromium', headless: true, locale: 'ko-KR', ignoreDefaultArgs: ['--disable-extensions'], args: ['--enable-unsafe-extension-debugging', `--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
   context.setDefaultTimeout(8000);
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker', { timeout: 15000 }), base = 'chrome-extension://' + new URL(worker.url()).host;
   // A popup opened as a page is its own active tab, so point it at the site tab instead.

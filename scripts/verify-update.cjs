@@ -1,6 +1,6 @@
 // Every per-site setting must survive an extension update. Loads the extension, turns the features on through the same
 // messages and clicks the popup uses, raises the version, reloads it the way the browser does, and compares.
-// node scripts/verify-update.cjs [folder to test]
+// node scripts/verify-update.cjs [folder to test]. VERIFY_BROWSER=msedge runs it in Edge.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const { mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync } = require('node:fs');
 const { createServer } = require('node:http');
@@ -23,7 +23,7 @@ const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
   let context;
   try {
     context = await chromium.launchPersistentContext(path.join(tmp, 'profile'), {
-      channel: 'chromium', headless: true, locale: 'ko-KR', ignoreDefaultArgs: ['--disable-extensions'],
+      channel: process.env.VERIFY_BROWSER || 'chromium', headless: true, locale: 'ko-KR', ignoreDefaultArgs: ['--disable-extensions'],
       args: ['--enable-unsafe-extension-debugging', `--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
     });
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker', { timeout: 15000 });
