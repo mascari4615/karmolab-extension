@@ -47,11 +47,14 @@ body { margin:24px; max-width:680px; font:16px/1.8 system-ui; color:#222; backgr
     assert.equal(await page.locator('.kl-base64-link').count(), 0, 'off until the site is enabled');
     const popup = await context.newPage();
     popup.setDefaultTimeout(15000);
+    const openSiteTools = async () => {
+      await popup.locator('#kl-popup-tab-sites').click();
+      await popup.locator('#base64Site:not([disabled])').waitFor();
+    };
     await popup.goto(`chrome-extension://${id}/popup.html`);
     await page.bringToFront();
     await popup.reload();
-    await popup.locator('#kl-popup-tab-sites').click();
-    await popup.locator('#base64Site:not([disabled])').waitFor();
+    await openSiteTools();
     await popup.bringToFront();
     await popup.locator('#base64Site').click();
     await page.bringToFront();
@@ -103,8 +106,7 @@ body { margin:24px; max-width:680px; font:16px/1.8 system-ui; color:#222; backgr
     await page.screenshot({ path: path.join(output, 'small-dark.png') });
     await page.bringToFront();
     await popup.reload();
-    await popup.locator('#kl-popup-tab-sites').click();
-    await popup.locator('#base64Site:not([disabled])').waitFor();
+    await openSiteTools();
     await popup.screenshot({ path: path.join(output, 'popup.png') });
     await popup.bringToFront();
     await popup.locator('#base64Site').click();

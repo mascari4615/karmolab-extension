@@ -337,7 +337,7 @@
   panel.removeAttribute('role'); panel.removeAttribute('aria-modal');
   $('header').hidden = true;
   const style = document.createElement('style');
-  style.textContent = 'aside{position:static;width:100%;max-width:none;height:auto;border:0;border-radius:0;box-shadow:none;overflow:visible}main{padding:0 16px;overflow:visible}section{padding:18px 0}footer{position:sticky;bottom:0;background:#0f0f0f}nav{position:sticky;top:0;display:flex;gap:4px;flex-wrap:wrap;padding:10px 12px;background:#0f0f0f;z-index:1;border-bottom:1px solid #333}nav button{font-size:13px;min-height:40px;padding:8px 10px;background:transparent;color:#aaa}nav button[aria-selected=true]{background:#353535;color:#fff}';
+  style.textContent = 'aside{position:static;width:100%;max-width:none;height:auto;border:0;border-radius:0;box-shadow:none;overflow:visible}main{padding:0 16px;overflow:visible}section{padding:18px 0}footer{position:sticky;bottom:0;background:#0f0f0f}nav{position:sticky;top:0;display:flex;gap:4px;flex-wrap:wrap;padding:10px 12px;background:#0f0f0f;z-index:1;border-bottom:1px solid #333}nav button{font-size:13px;min-height:40px;padding:8px 10px;background:transparent;color:#aaa}nav button[aria-selected=true]{background:#353535;color:#fff}@media(pointer:coarse){nav button{min-width:44px;min-height:44px}}';
   shadow.append(style);
   const sections = [...shadow.querySelectorAll('main>section')];
   const groups = [[0,1,3],[2,4,6],[5],[7]];

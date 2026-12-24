@@ -29,7 +29,7 @@
 | 쇼츠 올린 날짜 표시 | `features/shorts-date.js`, `.css` | 팝업 체크 (`chrome.storage.sync` 의 `shortsDate`) |
 | 오늘 본 쇼츠의 영상 수와 재시청 포함 횟수 | `features/shorts-count.js`, 날짜 배지 아래 표시 | 팝업 집계 체크와 표시 설정 (`chrome.storage.local`) |
 | 사용자 차단: 영상, 쇼츠, 댓글 숨김 | `features/user-block.js`, `.css` | 팝업 체크, 차단 목록의 해제 (`chrome.storage.local`) |
-| Base64 웹 주소 링크화 | `features/base64-core.js`, `base64-links.js`, `.css` | 팝업의 이 사이트에서 켜기/끄기 (`chrome.storage.local`) |
+| Base64 웹 주소 링크화 | `features/base64-core.js`, `base64-links.js`, `.css`, `base64-background.mjs` | 팝업의 이 사이트에서 켜기/끄기 (`chrome.storage.local`) |
 | 키워드 숨김 | `features/keyword-core.js`, `keyword-comments.js`, `user-block.js` | 댓글과 영상/Shorts 제목, 체크와 키워드 저장 |
 | 사이트별 음량 기억과 300% 증폭 | `features/volume-*`, `background.mjs` | 팝업 음량 적용, 증폭 중지 |
 | 사이트별 다크모드 | `features/dark-mode-*`, `features/vendor/` | 팝업 다크모드 켜기/끄기 |
@@ -51,6 +51,8 @@ iframe, 닫힌 Shadow DOM, 브라우저 설정/스토어, PDF 뷰어는 지원 �
 
 새 기능은 `features/` 에 파일 한 쌍, 팝업에 체크 하나, `_locales` 문구.
 
+`registerContentScripts` 로 만든 등록은 확장 업데이트 때 브라우저가 비움 (저장값과 사이트 권한은 유지). 다크모드, 영상 다크모드, 음량, Base64 는 서비스 워커가 뜰 때마다 `features/site-scripts.mjs` 의 `restoreScripts` 로 빠진 등록을 되살림. 밤 화면, 아카라이브, 디시인사이드는 각 배경 파일이 맞춤. 팝업의 다크모드, 영상 다크모드, Base64 켜짐 표시는 실제 등록까지 확인.
+
 ## 댓글 키워드와 사이트 음량 (0.4.0 로컬)
 
 **키워드 숨김**에 한 줄당 단어 하나를 넣고 저장. 최대 200개, 각 200자. 댓글 본문과 영상/Shorts 제목에 포함된 단어를 대소문자 구분 없이 비교하며 정규식은 사용하지 않음. 댓글은 안내 줄로 접고 **펼치기**로 복원, 부모 댓글은 답글도 함께 접음. 검색, 홈, 구독과 추천 목록의 일치하는 제목 카드는 숨기고 빈자리 정리. 이름과 영상 설명은 비교 대상에서 제외. 기존 사용자 차단과 독립, 끄거나 단어를 지우면 복원.
@@ -65,7 +67,7 @@ iframe, 닫힌 Shadow DOM, 브라우저 설정/스토어, PDF 뷰어는 지원 �
 
 증폭 중에는 탭 소리를 AudioContext로 바로 재생. 녹음, 마이크 접근, 서버 전송 없음. **증폭 중지**는 연결을 닫고 기본 재생으로 복귀하며 저장값 유지. 탭 종료도 연결 해제. 이미 큰 소리를 증폭하면 찌그러질 수 있음. 브라우저 설정/확장 스토어와 일부 보호된 재생은 지원하지 않음. 일반 모드에서는 WebAudio만 쓰는 앱과 다른 출처의 iframe까지 음량 복원을 보장하지 않음.
 
-검증: `node scripts/verify-utilities.cjs`. 임시 Edge, 실제 탭 소리와 작은 시험 음원 사용. 200%/100% 출력 진폭 비교, 50% 새로고침 복원, 동적 오디오, 증폭 중지, 댓글 접기/펼치기/변경/키보드 시험. 선택 권한 승인창은 사전 허용한 시험이라 별도 미검증.
+검증: `node scripts/verify-utilities.cjs`. 임시 Edge, 실제 탭 소리와 작은 시험 음원 사용. 200%/100% 출력 진폭 비교, 50% 새로고침 복원, 동적 오디오, 증폭 중지, 댓글 숨김과 **한 번 보기** 복구/변경/키보드, 터치 화면에서 팝업 모든 버튼 44px 시험. 확인 문구가 한국어라 리눅스에서는 `LANGUAGE=ko` 필요. 선택 권한 승인창은 사전 허용한 시험이라 별도 미검증.
 
 ## Base64 링크 찾기 (0.3.0)
 

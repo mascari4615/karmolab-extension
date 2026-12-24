@@ -1,8 +1,8 @@
 // Names list worker: keeps the page script registered for the sites that are on, and answers the popup and the pages.
-import { allowed, restoreOnStart, syncScripts } from '../script-registry.mjs';
 import * as store from './store.mjs';
 export const SITES = { youtube: ['https://www.youtube.com/*'], arca: ['https://arca.live/*'] };
 const js = ['features/names/core.js', 'features/names/table.js', 'features/names/page.js'], css = ['features/names/page.css'];
+const allowed = pattern => chrome.permissions.contains({ origins: [pattern] }).catch(() => false);
 const scripts = async () => {
   const { sites } = await store.read(), on = Object.keys(SITES).filter(site => sites[site]);
   const granted = await Promise.all(on.map(site => allowed(SITES[site][0])));
@@ -10,8 +10,12 @@ const scripts = async () => {
 };
 let syncing = Promise.resolve();
 const sync = () => syncing = syncing.catch(() => {}).then(async () => {
-  const want = await scripts();
-  await syncScripts(id => id.startsWith('names-'), want);
+  const want = await scripts(), have = (await chrome.scripting.getRegisteredContentScripts()).filter(script => script.id.startsWith('names-'));
+  // Off, not permitted any more, or registered with the files of an older version.
+  const files = script => JSON.stringify([script.js, script.css || []]), stale = have.filter(script => !want.some(item => item.id === script.id && files(item) === files(script))).map(script => script.id);
+  if (stale.length) await chrome.scripting.unregisterContentScripts({ ids: stale });
+  const add = want.filter(item => stale.includes(item.id) || !have.some(script => script.id === item.id));
+  if (add.length) await chrome.scripting.registerContentScripts(add.map(item => ({ ...item, persistAcrossSessions: true })));
   // Pages that are already open get the script too, so nothing needs a reload.
   const tabs = want.length ? await chrome.tabs.query({ url: want.flatMap(script => script.matches) }) : [];
   await Promise.allSettled(tabs.filter(tab => !tab.discarded).map(async tab => {
@@ -27,8 +31,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
   const sites = value => JSON.stringify(value?.sites || {});
   if (sites(changes[store.KEY].oldValue) !== sites(changes[store.KEY].newValue)) void sync().catch(warn);
 });
-chrome.permissions.onRemoved.addListener(() => void sync().catch(warn));
-void restoreOnStart('names', sync);
+for (const event of [chrome.permissions.onRemoved, chrome.permissions.onAdded]) event.addListener(() => void sync().catch(warn));
+void sync().catch(warn); // also brings the registrations back after an extension update
 
 const popupOnly = {
   'names.get': async () => ({ ...await store.read(), trial: await store.readTrial(), subs: await store.subsCount(), granted: { youtube: await allowed(SITES.youtube[0]), arca: await allowed(SITES.arca[0]) } }),

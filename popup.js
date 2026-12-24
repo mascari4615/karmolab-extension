@@ -13,7 +13,8 @@ async function renderBase64() {
     if (!['http:', 'https:'].includes(url.protocol) || ['chromewebstore.google.com', 'microsoftedge.microsoft.com'].includes(url.hostname)) throw new Error('Unsupported page');
     base64Pattern = `${url.protocol}//${url.hostname}/*`;
     const sites = (await chrome.storage.local.get({ base64Sites: [] })).base64Sites;
-    base64Active = sites.includes(base64Pattern) && await chrome.permissions.contains({ origins: [base64Pattern] });
+    const registered = (await chrome.scripting.getRegisteredContentScripts()).some(script => script.id.startsWith('base64-') && script.matches.includes(base64Pattern));
+    base64Active = registered && sites.includes(base64Pattern) && await chrome.permissions.contains({ origins: [base64Pattern] });
     base64Status.textContent = url.hostname + ': ' + message(base64Active ? 'base64On' : 'base64Off');
     base64Button.textContent = message(base64Active ? 'base64Disable' : 'base64Enable');
     base64Button.disabled = false;
@@ -30,19 +31,8 @@ base64Button.addEventListener('click', async () => {
       base64Status.textContent = message('base64Denied');
       return;
     }
-    const { base64Sites = [] } = await chrome.storage.local.get('base64Sites');
-    if (base64Active) {
-      await chrome.storage.local.set({ base64Sites: base64Sites.filter(site => site !== base64Pattern) });
-      // Volume memory and YouTube may still need this shared host permission.
-      const otherFeatureUsesSite = (await chrome.scripting.getRegisteredContentScripts()).some(script => !script.id.startsWith('base64-') && script.matches.includes(base64Pattern));
-      if (base64Pattern !== 'https://www.youtube.com/*' && !otherFeatureUsesSite) await chrome.permissions.remove({ origins: [base64Pattern] });
-    } else {
-      // features/base64-background.mjs registers the saved sites, so it can also bring them back after an update.
-      await chrome.storage.local.set({ base64Sites: [...new Set([...base64Sites, base64Pattern])] });
-      const target = { tabId: base64Tab.id };
-      await chrome.scripting.insertCSS({ target, files: ['features/base64-links.css'] });
-      await chrome.scripting.executeScript({ target, files: ['features/base64-core.js', 'features/base64-links.js'] });
-    }
+    const result = await chrome.runtime.sendMessage({ type: 'base64-apply', tabId: base64Tab.id, pattern: base64Pattern, enabled: !base64Active });
+    if (!result?.ok) throw new Error(result?.error || 'Base64 links unavailable');
     await renderBase64();
   } catch { base64Status.textContent = message('base64Error'); }
   finally { base64Button.disabled = false; }
