@@ -35,7 +35,7 @@ async function launch() {
   x.show = (page, html) => page.evaluate(html => { document.body.innerHTML = html; document.dispatchEvent(new Event('yt-navigate-finish')); }, html);
   // The older blocking code complains in tabs that an update left behind. That is not what this checks.
   x.open = async url => { const page = await context.newPage(); page.on('dialog', dialog => { x.dialogs++; void dialog.accept(); }); page.on('pageerror', error => { if (!/invalidated/.test(error.message) || /features\/names/.test(error.stack)) x.errors.push(error.stack); }); await page.goto(url); return page; };
-  x.popup = async () => { const page = await context.newPage(); await page.setViewportSize({ width: 600, height: 545 }); page.on('pageerror', error => x.errors.push('popup: ' + error.message)); await page.goto(base + '/popup.html'); await page.waitForSelector('#namesSection .kn-page'); return page; };
+  x.popup = async () => { const page = await context.newPage(); await page.setViewportSize({ width: 600, height: 545 }); page.on('pageerror', error => x.errors.push('popup: ' + error.message)); await page.goto(base + '/popup.html'); await page.waitForFunction(() => { const line = document.querySelector('#namesSection .kn-page'); return line && !line.textContent.includes('확인 중'); }); return page; };
   x.save = async values => { const page = await context.newPage(); await page.goto(base + '/features/names/popup.css'); await page.evaluate(values => chrome.storage.local.set(values), values); await page.close(); };
   x.stored = async () => { const page = await context.newPage(); await page.goto(base + '/features/names/popup.css'); const all = await page.evaluate(() => chrome.storage.local.get(null)); await page.close(); return all; };
   x.update = async version => { write(version); const session = await context.browser().newBrowserCDPSession(); await session.send('Extensions.loadUnpacked', { path: extension }); await new Promise(done => setTimeout(done, 1500)); };
@@ -78,10 +78,17 @@ const scenarios = {
     await card.locator('.kl-names-heart').click(); await pressIn(page, '아무개', 'button.hide');
     await until(async () => assert.equal(await card.isVisible(), false), 'blocking a person uses the older block');
     const after = await x.stored(); assert.ok(after['blockedChannel:@any']); assert.ok(!after.karmolabNames.list.some(item => item.name === '아무개'), 'and the favourite row is gone'); assert.equal(x.dialogs, 0, 'without a confirmation box');
+    await page.evaluate(() => document.querySelector('#kl-block-undo').shadowRoot.querySelector('.row button').click()); await until(async () => { const now = await x.stored(); assert.ok(!now['blockedChannel:@any']); assert.deepEqual(now.karmolabNames.list.at(-1).ids, ['youtube:@any']); }, 'undoing the block brings the favourite back'); await until(async () => assert.equal(await card.isVisible(), true), 'and the card');
     await x.save(names([hide(1, '리그 오브 레전드', ['롤', 'LoL']), fav(3, '티메토', [], { ids: ['youtube:@timeto'] })]));
     await until(async () => { const now = await look(page); assert.deepEqual(now.fav, ['롤 배치고사 처음 해 봄', '오늘 저녁']); assert.deepEqual(now.gone, ['LoL 시즌 티어 정리']); }, 'a favourite playing a blocked game stays');
     const first = page.locator('ytd-rich-item-renderer', { hasText: '롤 배치고사' }); await first.hover(); await first.locator('.kl-names-heart').click(); await pressIn(page, '티메토 최애에', 'button');
     await until(async () => assert.deepEqual((await look(page)).fav, ['오늘 저녁']), 'a wrong mark can be taken off one card');
+  },
+  async 'an open Arca tab after an update'(x) {
+    await x.save({ ...names([fav(1, '프리렌')], { arca: true }), arcaFeature: { enabled: true }, likelist: { arca: { '손목지킴이': { name: '손목지킴이' } } } });
+    const popup = await x.popup(); await popup.waitForFunction(async () => (await chrome.scripting.getRegisteredContentScripts()).filter(item => ['names-arca', 'karmolab-arca'].includes(item.id)).length === 2 || (chrome.runtime.sendMessage({ type: 'arca.feature.enable' }), false), null, { polling: 300 }); await popup.close();
+    const page = await x.open(ARCA); await until(async () => assert.equal((await look(page)).fav.length, 2), 'before'); await x.update('9.0.3'); await until(async () => { const now = await look(page); assert.equal(now.fav.length, 2); assert.equal(now.hearts, 7); }, 'followed authors keep their colour');
+    const row = page.locator('a.vrow', { hasText: '대시 그려' }); await row.hover(); await row.locator('.kl-names-heart').click(); assert.match((await ui(page)).hint, /새로고침하면/);
   },
   async 'channels and a filled heart'(x) {
     await x.save(names([fav(1, '블루 아카이브', ['블루아카', 'ブルアカ'])])); const page = await x.open(YT); await until(async () => assert.equal((await look(page)).hearts, 8), 'ready');
@@ -143,20 +150,52 @@ const scenarios = {
     // The account number comes from the check the older code already makes.
     const account = page.locator('a.vrow', { hasText: '계정 글' }); await until(async () => { await account.locator('.kl-names-heart').click(); const now = await ui(page); await page.keyboard.press('Escape'); assert.match(now.rows.join(), /사람ㅇㅇ/); }, 'an account can be picked once its number is known');
     await until(async () => assert.ok((await x.stored()).likelist.arca['ㅇㅇ#12345675']), 'by number'); assert.equal((await look(page)).fav.some(text => text.startsWith('유동')), false, 'someone else with the same nickname is not');
+    // A post that was opened gets a label inside its title from the older tools. Its names still count.
+    await page.evaluate(() => document.querySelector('a.vrow[href*="/101"] .title').insertAdjacentHTML('afterbegin', '<span class="karmo-visited-label">읽음</span>')); await page.waitForTimeout(200); assert.ok((await look(page)).fav.some(text => text.startsWith('읽음블아')), 'read posts keep their colour');
+    assert.equal(await page.locator('a.vrow.notice .like').first().evaluate(el => getComputedStyle(el).display !== 'none').catch(() => true), true, 'notice rows keep the older button');
     const art = page.locator('a.vrow', { hasText: '대시 그려' }); await art.hover(); await art.locator('.kl-names-heart').click(); await pressIn(page, '연필깎이', 'button.hide');
     await until(async () => assert.equal(await art.first().isVisible(), false), 'blocking a person uses the older block'); assert.ok((await x.stored()).blocklist.arca['연필깎이']);
+    // A category picked on a card reaches only that mark on that site, never a title.
+    const twice2 = page.locator('a.vrow', { hasText: '연습 삼일째' }); await twice2.hover(); await twice2.locator('.kl-names-heart').click(); await pressIn(page, '말머리잡담', 'button.hide'); await until(async () => { const saved = (await x.stored()).karmolabNames.list.find(item => item.name === '잡담'); assert.deepEqual([saved.where, saved.sites], ['tag', ['arca']]); }, 'category'); await x.save(names([fav(1, '블루 아카이브', ['블아']), hide(2, '롤')]));
+    // Blocked by a name and by the older tools at once: the older recovery list still shows it.
+    await x.save({ blocklist: { arca: { 복귀유저: { name: '복귀유저' }, 연필깎이: { name: '연필깎이' } } } }); await until(async () => { const copies = await page.locator('.karmo-blocked-block a.vrow, .karmo-blocked-block .vrow:not(.head)').evaluateAll(rows => rows.map(row => [row.hasAttribute('data-kl-gone'), !!row.querySelector('.kl-names-heart')])); assert.ok(copies.length >= 2); assert.ok(copies.every(([gone, heart]) => !gone && !heart)); }, 'recovery list');
+  },
+  async 'popup, the hard cases'(x) {
+    await x.save({ ...names([hide(1, '리그 오브 레전드', ['롤', 'LoL']), fav(2, '프리렌'), ...Array.from({ length: 14 }, (_, i) => hide(10 + i, '이름' + (i + 10)))], { youtube: true }), 'blockedChannel:@gone': { name: '떠난사람', ids: ['@gone'], created: 1 }, likelist: { arca: { '손목지킴이': { name: '손목지킴이' } } } });
+    const page = await x.open(YT); await until(async () => assert.equal((await look(page)).hearts, 8), 'ready'); const popup = await x.popup(), list = async () => (await x.stored()).karmolabNames.list, box = popup.locator('#namesAdd');
+    await box.fill('롤'); await box.press('Enter'); await popup.waitForSelector('[data-id="1"][aria-expanded=true]'); assert.equal((await list())[0].stance, 'hide', 'Enter opens, it does not turn a block into a favourite');
+    await box.fill('떠난'); assert.match(await popup.textContent('#namesOlder'), /떠난사람유튜브 차단/); await box.fill('손목'); assert.match(await popup.textContent('#namesOlder'), /아카라이브 팔로우/); assert.equal(await popup.locator('#namesNone').isVisible(), false);
+    await box.fill('떠난사람'); await popup.click('[data-as=fav]'); await popup.waitForSelector('text=계속 숨김'); assert.equal(await box.inputValue(), '');
+    await box.fill('이름22'); await popup.click('[data-as=hide]'); await popup.waitForSelector('text=이미 차단에 있음'); assert.ok(await popup.locator('[data-id="22"]').evaluate(el => { const at = el.getBoundingClientRect(); return at.top >= 40 && at.bottom <= innerHeight; }), 'the row it already has is in view');
+    // Fast hands: press a button while the box above it still has unsaved text, and type on after Enter.
+    await popup.locator('#namesAlso').fill('별명'); const at = await popup.locator('[data-at=remove]').boundingBox(); await popup.mouse.move(at.x + 20, at.y + 20); await popup.mouse.down(); await popup.waitForTimeout(260); await popup.mouse.up(); await until(async () => assert.ok(!(await list()).some(item => item.id === 22)), 'a slow press still counts');
+    assert.notEqual(await popup.evaluate(() => document.activeElement.tagName), 'BODY', 'the keyboard keeps its place');
+    await box.click(); await popup.keyboard.type('원신'); await popup.keyboard.press('Enter'); await popup.keyboard.type('니케', { delay: 60 }); await popup.waitForTimeout(400); assert.equal(await box.inputValue(), '니케'); await box.fill('');
+    // A channel in "이 화면" is blocked as a channel. A double click is one press.
+    const row = popup.locator('.kn-pick', { hasText: '손목지킴이' }), before = (await list()).length; await popup.locator('.kn-pick', { hasText: '블루 아카이브' }).locator('button').first().dblclick(); await popup.waitForTimeout(500); assert.equal((await list()).length, before + 1, 'one row added');
+    if (await row.count()) { await row.locator('button').nth(1).click(); await until(async () => assert.ok((await x.stored())['blockedChannel:@wrist']), 'blocked as a channel'); } else assert.fail('the channel is offered');
+    // Arca is not permitted yet and the browser's question closes the popup: the worker finishes.
+    await popup.evaluate(() => { chrome.permissions.request = () => new Promise(() => {}); chrome.runtime.sendMessage({ type: 'names.want', site: 'arca' }); }); await popup.waitForTimeout(200); assert.equal((await popup.evaluate(() => chrome.storage.session.get('karmolabNamesWanted'))).karmolabNamesWanted.site, 'arca');
+    await popup.check('[data-site=arca]'); await until(async () => assert.equal(await popup.isChecked('[data-site=arca]'), true), 'ticking another site stays ticked');
+    // The trial cannot be ended or erased by one slip.
+    const day = 864e5; await x.save({ karmolabNamesTrial: { start: Date.now() - day, offDay: 5, days: { '2026-12-25': { fav: 3, openFav: 2 } } } }); await popup.reload(); await popup.locator('#namesTrialStop').dblclick(); await popup.waitForTimeout(300); assert.equal((await x.stored()).karmolabNamesTrial.stopped, undefined);
+    await popup.click('#namesTrialStop'); await popup.waitForSelector('text=색을 끄는 날이 오기 전에 멈춤'); await popup.locator('#namesTrialClear').dblclick(); await popup.waitForTimeout(300); assert.ok((await x.stored()).karmolabNamesTrial, 'still there');
   },
   async 'trial'(x) {
     const page = await x.open(YT); let popup = await x.popup(); await popup.click('#namesOn'); await popup.waitForSelector('#namesPeek'); await popup.click('#namesTrialStart'); await popup.waitForSelector('text=일주일 시험 1일째');
     await popup.fill('#namesAdd', '블루아카'); await popup.click('[data-as=fav]'); await popup.fill('#namesAdd', '롤'); await popup.click('[data-as=hide]'); await page.bringToFront();
     await until(async () => { const [day] = Object.values((await x.stored()).karmolabNamesTrial.days); assert.equal(day.fav, 2); assert.equal(day.hide, 2); assert.ok(day.alias >= 2); assert.equal(day.unknown, 2); }, 'counted');
+    await page.evaluate(() => { document.addEventListener('click', event => event.preventDefault()); for (const n of [1, 8]) document.querySelector(`h3 a[href*="video00000${n}"]`).click(); }); await until(async () => { const [day] = Object.values((await x.stored()).karmolabNamesTrial.days); assert.deepEqual([day.openFav, day.openOther], [1, 1]); }, 'what was opened');
     const all = await x.stored(); assert.ok(!/video0|@run|정주행/.test(JSON.stringify([all.karmolabNamesTrial, all.karmolabNamesSeen])), 'nothing readable is kept');
     const day = 864e5, days = all.karmolabNamesTrial.days;
-    await x.save({ karmolabNamesTrial: { start: Date.now() - 2 * day, offDay: 3, days } }); await until(async () => { const now = await look(page); assert.ok(!now.flags.includes('data-kl-color')); assert.equal(now.gone.length, 2, 'hiding goes on'); }, 'the quiet day has no colour');
+    await x.save({ karmolabNamesTrial: { start: Date.now() - 2 * day, offDay: 3, days } }); await until(async () => { const now = await look(page); assert.ok(!now.flags.includes('data-kl-color')); assert.equal(now.gone.length, 2, 'hiding goes on'); assert.equal(await page.locator('.kl-names-heart[data-on] svg').first().evaluate(el => getComputedStyle(el).fill), 'none', 'filled hearts rest too'); }, 'the quiet day has no colour');
     await x.save({ karmolabNamesTrial: { start: Date.now() - 7 * day, offDay: 3, days } }); await until(async () => assert.ok((await look(page)).flags.includes('data-kl-color')), 'colour is back');
     await popup.close(); popup = await x.popup(); await popup.waitForSelector('text=일주일 시험 끝'); assert.doesNotMatch(await popup.textContent('#namesSection'), /색을 끈 날/); await popup.click('text=몰랐음'); await popup.waitForSelector('text=색을 끈 날: 3일째');
-    // The subscriptions screen teaches the trial who is already followed.
+    assert.match(await popup.textContent('#namesSection table'), /색 끔|12\./);
+    // Just visiting the subscriptions screen teaches nothing: half a list would call the other half new.
+    // Opened from the popup it is read to the end. who is already followed.
     await x.save({ karmolabNamesTrial: { start: Date.now(), offDay: 3, days: {} } }); x.html = '<!doctype html><title>t</title><body>' + Array.from({ length: 30 }, (_, i) => `<ytd-channel-renderer style="display:block;height:90px"><a class="channel-link" href="/@sub${i}">구독 ${i}</a></ytd-channel-renderer>`).join('');
+    const visit = await x.open(YT + 'feed/channels'); await visit.waitForTimeout(500); assert.ok(!(await x.stored()).karmolabNamesSeen?.subs?.length); await visit.close();
     const subs = await x.open(YT + 'feed/channels#kl-names'); await until(async () => assert.match((await ui(subs)).note, /구독 채널 30개 읽음/), 'subscriptions'); assert.equal((await x.stored()).karmolabNamesSeen.subs.length, 30);
   },
 };

@@ -17,7 +17,8 @@
   const YT_ID = /^\/(?:channel\/(UC[\w-]{22})|(@[^/]+))(?:\/|$)/;
   const channelId = href => { try { const url = new URL(href, location.origin); const m = url.origin === 'https://www.youtube.com' && decodeURIComponent(url.pathname).match(YT_ID); return m ? m[1] || m[2].toLowerCase() : ''; } catch { return ''; } };
   const YT_CARDS = 'ytd-video-renderer,ytd-rich-item-renderer,ytd-grid-video-renderer,ytd-compact-video-renderer,yt-lockup-view-model,ytd-reel-item-renderer,yt-shorts-lockup-view-model,ytm-shorts-lockup-view-model';
-  const MIXED = new Set(['best', 'all', 'breaking', 'search', 'headlines']);
+  // A row's badge is the post's category on a channel's own list, and the channel on lists that mix channels.
+  const badgeKind = () => { const board = location.pathname.match(/^\/b\/([^/?#]+)/)?.[1]; return !board || ['best', 'all', 'breaking', 'search', 'headlines'].includes(board) ? '채널' : '말머리'; };
   // After an update the older Arca tools stop in tabs that stay open. Their buttons are still there.
   const arcaCut = what => document.querySelector('.karmo-btns') ? `새로고침하면 ${what}` : `아카라이브 탭에서 기능을 켜면 ${what}`;
   const readers = {
@@ -56,11 +57,8 @@
       links: '.list-table a[href*="/b/"]', elsewhere: '.notice,.karmo-blocked-block',
       page: () => null,
       read(el) {
-        const path = el.getAttribute('href').match(/\/b\/[^/?#]+\/\d+/)?.[0] || '', name = text(el.querySelector('.user-info [data-filter]')), known = globalThis.KarmoArca?.person?.(el);
-        const badges = [...el.querySelectorAll('.badges .badge')];
-        // The green badge is the channel on lists that mix channels, and the post's category on a channel's own list.
-        const board = location.pathname.match(/^\/b\/([^/?#]+)/)?.[1], mixed = !board || MIXED.has(board), green = badges.find(node => node.matches('.text-bg-success'));
-        return { key: path, title: own(el.querySelector('.title')).replace(/\s*\[\d+\]$/, ''), person: name ? { id: known ? 'arca:' + known.key : '', name, nick: true } : null, place: mixed ? text(green) : '', tags: badges.filter(node => !mixed || node !== green).map(text).filter(Boolean) };
+        const path = el.getAttribute('href').match(/\/b\/[^/?#]+\/\d+/)?.[0] || '', name = text(el.querySelector('.user-info [data-filter]')), known = globalThis.KarmoArca?.person?.(el)?.key || el.dataset.karmoRow; // the older tools leave the account on the row
+        return { key: path, title: own(el.querySelector('.title')).replace(/\s*\[\d+\]$/, ''), person: name ? { id: known ? 'arca:' + known : '', name, nick: true } : null, place: '', tags: [...el.querySelectorAll('.badges .badge')].map(text).filter(Boolean) };
       },
       box: el => el, edge: () => null,
       place(el, heart) {
@@ -161,7 +159,7 @@
   const CHANNELS = [
     ['ytd-browse:not([hidden]) yt-page-header-view-model', () => page?.name ? page : null, (root, heart) => root.querySelector('yt-flexible-actions-view-model')?.append(heart)],
     ['ytd-watch-flexy:not([hidden]) ytd-watch-metadata #owner', link('ytd-channel-name a[href]'), (root, heart) => root.querySelector('#subscribe-button')?.after(heart)],
-    ['ytd-search:not([hidden]) ytd-channel-renderer', link('ytd-channel-name a[href],a.channel-link:has(#text)'), (root, heart) => root.querySelector('#buttons')?.before(heart)],
+    ['ytd-search:not([hidden]) ytd-channel-renderer', root => { const id = channelId(root.querySelector('a.channel-link')?.getAttribute('href')), name = text(root.querySelector('ytd-channel-name #text')); return id && name ? { id: 'youtube:' + id, name } : null; }, (root, heart) => root.querySelector('#buttons')?.before(heart)],
   ];
   let later = 0;
   function channels() {
@@ -259,7 +257,7 @@
       event.preventDefault(); event.stopPropagation();
       const { person, implied } = rec.card;
       // An empty heart adds the person at once. A filled one only shows why.
-      if (person && !implied && !rec.fav && !rec.hide && !isFav(person) && !(site === 'arca' && !person.id)) void setPerson(rec, person, 'fav');
+      if (person && !implied && !rec.fav && !rec.hide && !isFav(person) && !(site === 'arca' && !(person.id && globalThis.KarmoArca))) void setPerson(rec, person, 'fav');
       open(rec);
     });
     return button;
@@ -277,6 +275,7 @@
       return;
     }
     if (site === 'arca') {
+      if (!globalThis.KarmoArca?.follow) return say(arcaCut('작성자를 고를 수 있음'));
       const key = person.id.slice(5), was = key in follows, toggle = () => KarmoArca.follow(key, person.name);
       await toggle(); return say(was ? `${person.name} 최애와 팔로우에서 뺌` : `${person.name} 최애로. 팔로우와 같은 목록`, '되돌리기', () => { press('undo'); void toggle(); });
     }
@@ -350,11 +349,11 @@
     if (person?.name && !(site === 'arca' && !person.id)) add('사람', person.name, site === 'arca' ? (isFav(person) ? { stance: 'fav', color: likeColor } : null) : entryFor({ ...person, person: true }), stance => void setPerson(chosen, person, stance), cut);
     const word = (kind, name, where) => {
       if (words.some(other => N.same(other, name))) return;
-      const item = { name, where }, old = entryFor(item);
+      const item = { name, where }, saved = entryFor(item), old = saved && N.active(saved) ? saved : null; // a block that ran out can be set again
       add(kind, name, old, stance => void (old?.stance === stance ? edit({ op: 'remove', id: old.id }, () => `${old.name} 지움`) : edit({ op: 'put', name, stance, where, sites: where ? [site] : undefined }, done => `${done.entry.name} ${stance === 'fav' ? '최애로' : '차단'}${T.COMMON.has(done.entry.name) ? '. 흔한 말이라 다른 글도 걸릴 수 있음' : ''}`)));
     };
-    if (card.place) word(site === 'arca' ? '채널' : '분류', card.place);
-    for (const tag of card.tags) word(site === 'arca' ? '말머리' : '표시', tag, 'tag');
+    if (card.place) word('분류', card.place);
+    for (const tag of card.tags) word(site === 'arca' ? badgeKind() : '표시', tag, 'tag');
     const title = N.prepare(card.title);
     for (const row of T.TABLE) if (row.some(name => N.compile(name)(title))) word('제목', row[0]);
     const hit = hide || fav;

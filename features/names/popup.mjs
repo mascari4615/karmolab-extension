@@ -35,7 +35,7 @@ async function change(data, message) {
     else if (entry && data.op === 'put') {
       const blocked = entry.stance === 'fav' && older.find(row => row.label.endsWith('차단') && N.same(row.name, entry.name));
       if (blocked) notice = `"${entry.name}" 은 ${blocked.label} 목록에도 있어 그 사람 글은 계속 숨김. 차단은 왼쪽 ${blocked.label.split(' ')[0]} 탭에서 풀기`;
-      else if (COMMON.has(entry.name) && !entry.only) notice = `"${entry.name}" 은 흔한 말이라 다른 글도 걸릴 수 있음. 걸리면 지우고 더 긴 이름으로 다시 추가`;
+      else if (!entry.only && !entry.where) { const common = [entry.name, ...entry.also].find(name => COMMON.has(name)); if (common) notice = `"${common}" 은 흔한 말이라 다른 글도 걸릴 수 있음. 걸리면 ${common === entry.name ? '지우고 더 긴 이름으로 다시 추가' : '다른 표기에서 빼기'}`; }
     }
     // The page repaints itself on the storage change; its counts follow a moment later.
     await new Promise(done => setTimeout(done, 120));
@@ -104,7 +104,7 @@ function trialPart() {
   if (days.length) {
     const cols = [['본 최애', ['fav']], ['연 최애', ['openFav']], ['연 나머지', ['openOther']], ['구독 밖', ['outside']], ['숨김', ['hide']], ['다른 표기', ['alias']], ['고침', ['undo', 'wrongFav', 'wrongHide']]];
     const answered = typeof trial.noticed === 'boolean'; // the quiet day is named only after the question about it
-    parts.push(el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: '날' }), cols.map(([label]) => el('th', { textContent: label })))), el('tbody', {}, days.map(([key, row]) => el('tr', {}, el('td', { textContent: key.slice(5).replace('-', '.') + (answered && key === restDay ? ' 색 끔' : '') }), cols.map(([, keys]) => el('td', { textContent: keys.reduce((all, name) => all + (row[name] || 0), 0) })))))));
+    parts.push(el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: '날' }), cols.map(([label]) => el('th', { textContent: label })))), el('tbody', {}, days.map(([key, row]) => el('tr', {}, el('td', {}, key.slice(5).replace('-', '.'), answered && key === restDay && el('small', { textContent: '색 끔' })), cols.map(([, keys]) => el('td', { textContent: keys.reduce((all, name) => all + (row[name] || 0), 0) })))))));
     if (sum('unknown')) parts.push(el('p', { textContent: `구독인지 모르는 최애 ${sum('unknown')}개는 "구독 밖" 숫자에서 뺌` }));
   }
   if (!over) parts.push(el('div', { className: 'kn-line kn-trial' }, twice('namesTrialStop', '시험 멈추기', '정말 멈추기. 이어서 할 수 없음', run({ op: 'stop' }))));
