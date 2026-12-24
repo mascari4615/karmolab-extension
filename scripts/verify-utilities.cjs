@@ -30,7 +30,7 @@ const fixture = `<!doctype html><html lang="ko" dark><meta charset="utf-8"><titl
   const origin=`http://127.0.0.1:${server.address().port}`;
   let context;
   try {
-    context=await chromium.launchPersistentContext(path.join(tmp,'profile'),{channel:'msedge',headless:false,ignoreDefaultArgs:['--disable-extensions'],args:['--enable-unsafe-extension-debugging',`--disable-extensions-except=${extension}`,`--load-extension=${extension}`],viewport:{width:1440,height:900},locale:'ko-KR'});
+    context=await chromium.launchPersistentContext(path.join(tmp,'profile'),{channel:process.env.VERIFY_CHANNEL||'msedge',headless:process.env.VERIFY_HEADLESS==='1',ignoreDefaultArgs:['--disable-extensions'],args:['--enable-unsafe-extension-debugging',`--disable-extensions-except=${extension}`,`--load-extension=${extension}`],viewport:{width:1440,height:900},locale:'ko-KR'});
     await context.addInitScript(({origin})=>{
       if(location.protocol!=='chrome-extension:')return;
       const query=chrome.tabs.query.bind(chrome.tabs);
@@ -42,7 +42,7 @@ const fixture = `<!doctype html><html lang="ko" dark><meta charset="utf-8"><titl
     const targetInfo=tabTargets.targetInfos.find(item=>item.url.startsWith(origin));
     assert.ok(targetInfo,JSON.stringify(tabTargets));
     await browserSession.send('Extensions.triggerAction',{id:extensionId,targetId:targetInfo.targetId});
-    const popup=await context.newPage();popup.on('console',message=>{if(message.type()==='warning'||message.type()==='error')console.log('popup:',message.text());});await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    const popup=await context.newPage();popup.on('console',message=>{if(message.type()==='warning'||message.type()==='error')console.log('popup:',message.text());});await popup.goto(`chrome-extension://${extensionId}/popup.html`);await popup.locator('#kl-popup-tab-sites').click();
     await popup.locator('#volumeApply:not([disabled])').waitFor();
     const comments = await context.newPage();
     await comments.route('https://www.youtube.com/**', route => route.fulfill({contentType:'text/html; charset=utf-8',body:fixture}));
