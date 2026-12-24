@@ -24,6 +24,13 @@ test('a known short form becomes the full name with its spellings, and is found 
   const flipped = await store.edit({ op: 'put', name: '블루아카이브', stance: 'hide' });
   assert.equal(flipped.entry.id, first.entry.id); assert.equal(flipped.prev.stance, 'fav'); assert.deepEqual(flipped.entry.also, first.entry.also, 'spellings stay');
 });
+test('a block that ran out can be set again, and a favourite turned into a block blocks the name', async () => {
+  reset();
+  const { entry } = await store.edit({ op: 'put', name: '롤', stance: 'hide' }); await store.edit({ op: 'span', id: entry.id, days: 3 }); saved[store.KEY].list[0].until = 5;
+  const again = await store.edit({ op: 'put', name: '롤', stance: 'hide' }); assert.equal(again.already, undefined); assert.equal(again.entry.until, undefined); assert.equal(again.prev.until, 5);
+  const person = await store.edit({ op: 'put', name: '티메토', stance: 'fav', person: 'youtube:@timeto' }), flipped = await store.edit({ op: 'flip', id: person.entry.id });
+  assert.equal(flipped.entry.ids, undefined); assert.deepEqual(flipped.prev.ids, ['youtube:@timeto'], 'undo brings the account back');
+});
 test('undo puts back one row and leaves later changes alone', async () => {
   reset();
   const one = await store.edit({ op: 'put', name: '하나', stance: 'fav' }), two = await store.edit({ op: 'put', name: '둘', stance: 'hide' });
@@ -65,5 +72,5 @@ test('the trial forgets yesterday, and forgets everything it compared with when 
   await store.stopTrial(); assert.equal(saved[store.SEEN], undefined);
   await store.countCards([{ site: 'arca', key: '/b/x/3', inside: false }]); assert.equal(Object.values((await store.readTrial()).days)[0].fav, 2);
   saved[store.TRIAL] = { start: Date.now() - 8 * 864e5, offDay: 3, days: {} }; saved[store.SEEN] = { salt: 'x', cards: [], subs: ['a'] };
-  await store.countCards([{ site: 'arca', key: '/b/x/4', inside: false }]); assert.equal(saved[store.SEEN], undefined, 'day eight clears the comparison list');
+  await store.tidyTrial(); assert.equal(saved[store.SEEN], undefined, 'day eight clears the comparison list without a page');
 });

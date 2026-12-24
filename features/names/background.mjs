@@ -16,7 +16,10 @@ const sync = () => syncing = syncing.catch(() => {}).then(async () => {
   if (stale.length) await chrome.scripting.unregisterContentScripts({ ids: stale });
   const add = want.filter(item => stale.includes(item.id) || !have.some(script => script.id === item.id));
   if (add.length) await chrome.scripting.registerContentScripts(add.map(item => ({ ...item, persistAcrossSessions: true })));
-  // Pages that are already open get the script too, so nothing needs a reload.
+  void openTabs(want).catch(() => {}); // not waited for: a sleeping tab answers only when it wakes
+});
+// Pages that are already open get the script too, so nothing needs a reload.
+async function openTabs(want) {
   const tabs = want.length ? await chrome.tabs.query({ url: want.flatMap(script => script.matches) }) : [];
   await Promise.allSettled(tabs.filter(tab => !tab.discarded).map(async tab => {
     const target = { tabId: tab.id }, [state] = await chrome.scripting.executeScript({ target, func: () => Boolean(globalThis.karmoNamesPage) });
@@ -24,7 +27,7 @@ const sync = () => syncing = syncing.catch(() => {}).then(async () => {
     await chrome.scripting.insertCSS({ target, files: css });
     await chrome.scripting.executeScript({ target, files: js });
   }));
-});
+}
 const warn = error => console.warn('KarmoLab names:', error.message);
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !changes[store.KEY]) return;
@@ -32,10 +35,11 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (sites(changes[store.KEY].oldValue) !== sites(changes[store.KEY].newValue)) void sync().catch(warn);
 });
 for (const event of [chrome.permissions.onRemoved, chrome.permissions.onAdded]) event.addListener(() => void sync().catch(warn));
+void store.tidyTrial().catch(warn);
 void sync().catch(warn); // also brings the registrations back after an extension update
 
 const popupOnly = {
-  'names.get': async () => ({ ...await store.read(), trial: await store.readTrial(), subs: await store.subsCount(), granted: { youtube: await allowed(SITES.youtube[0]), arca: await allowed(SITES.arca[0]) } }),
+  'names.get': async () => (await store.tidyTrial(), { ...await store.read(), trial: await store.readTrial(), subs: await store.subsCount(), granted: { youtube: await allowed(SITES.youtube[0]), arca: await allowed(SITES.arca[0]) } }),
   'names.sites': async message => ({ sites: await store.setSites(Object.fromEntries(Object.keys(SITES).filter(site => typeof message.sites?.[site] === 'boolean').map(site => [site, message.sites[site]]))) }),
   'names.trial': async message => { await ({ start: store.startTrial, stop: store.stopTrial, clear: store.clearTrial, noticed: () => store.answerTrial(message.value) })[message.op](); return {}; },
 };

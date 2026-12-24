@@ -21,9 +21,9 @@ export const edit = message => serial(async () => {
   if (message.op === 'put') {
     const stance = message.stance === 'hide' ? 'hide' : 'fav', person = typeof message.person === 'string' ? message.person : '', where = message.where === 'tag' ? 'tag' : undefined;
     const old = core.find(list, { name: message.name, id: person, where });
-    if (old?.stance === stance) return { entry: old, prev: old, already: true };
+    if (old?.stance === stance && core.active(old)) return { entry: old, prev: old, already: true };
     prev = old ? structuredClone(old) : null;
-    if (old) { flip(old, stance, list); changed = old; }
+    if (old) { flip(old, stance, list); delete old.until; delete old.span; changed = old; } // a period that ran out starts over
     else {
       if (list.length >= core.MAX.list) throw new Error(`이름은 ${core.MAX.list}개까지`);
       const row = spellings(message.name, where), name = row?.[0] || message.name;
@@ -47,6 +47,8 @@ export const edit = message => serial(async () => {
 });
 function flip(entry, stance, list) {
   entry.stance = stance;
+  // From here on the row blocks the name itself. One account is blocked by the older per-site lists.
+  if (stance === 'hide') { delete entry.ids; delete entry.nick; }
   if (stance === 'fav') { delete entry.until; delete entry.span; entry.color ||= core.freeColor(list.filter(item => item !== entry)); }
 }
 export const setSites = sites => serial(async () => { const state = await read(); state.sites = { ...state.sites, ...sites }; await write(state); return state.sites; });
@@ -61,6 +63,8 @@ export const startTrial = () => serial(async () => {
 });
 export const stopTrial = () => serial(async () => { const trial = await readTrial(); if (trial) await chrome.storage.local.set({ [TRIAL]: { ...trial, stopped: trial.stopped || Date.now() } }); await chrome.storage.local.remove(SEEN); });
 export const answerTrial = noticed => serial(async () => { const trial = await readTrial(); if (trial) await chrome.storage.local.set({ [TRIAL]: { ...trial, noticed: noticed === true } }); });
+// The popup promises that what the trial compares with goes away when it ends, also when no page is open that day.
+export const tidyTrial = () => serial(async () => { if (!core.running(await readTrial())) await chrome.storage.local.remove(SEEN); });
 export const clearTrial = () => serial(() => chrome.storage.local.remove([TRIAL, SEEN]));
 async function short(salt, value) {
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + value)));
@@ -88,14 +92,15 @@ export const countCards = items => serial(() => record(async (counts, seen) => {
     if (item.alias) counts.alias++;
     if (item.hide) continue;
     // Arca pages know who is followed. YouTube people are compared with the subscriptions read on the first day.
-    const inside = typeof item.inside === 'boolean' ? item.inside : item.person && seen.subs.length ? seen.subs.includes(await short(seen.salt, item.person)) : null;
+    const inside = typeof item.inside === 'boolean' ? item.inside : item.person && seen.whole ? seen.subs.includes(await short(seen.salt, item.person)) : null;
     if (inside === null) counts.unknown++; else if (!inside) counts.outside++;
   }
 }));
 export const countPress = what => serial(() => ['undo', 'wrongFav', 'wrongHide'].includes(what) ? record(counts => { counts[what]++; }) : null);
+// Only a reading that reached the end counts: with half a list, half the followed people would look new.
 export const rememberSubs = ids => serial(() => record(async (counts, seen) => {
-  const all = new Set(seen.subs);
-  for (const id of ids.slice(0, 1000)) if (typeof id === 'string' && id.length < 200) all.add(await short(seen.salt, id));
-  seen.subs = [...all].slice(0, 5000);
+  const all = new Set();
+  for (const id of ids.slice(0, 5000)) if (typeof id === 'string' && id.length < 200) all.add(await short(seen.salt, id));
+  if (all.size) { seen.subs = [...all]; seen.whole = true; }
 }));
-export const subsCount = async () => (await readSeen())?.subs?.length || 0;
+export const subsCount = async () => { const seen = await readSeen(); return seen?.whole ? seen.subs.length : 0; };

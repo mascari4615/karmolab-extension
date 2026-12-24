@@ -9,14 +9,14 @@
     ['승리의 여신: 니케', '니케', '勝利の女神：NIKKE', 'NIKKE'],
     ['명일방주', 'アークナイツ', 'Arknights'],
     ['우마무스메', '우마무스메 프리티 더비', 'ウマ娘', 'Uma Musume'],
-    ['페이트/그랜드 오더', '페그오', '페이트 그랜드 오더', 'Fate/Grand Order', 'FGO'],
+    ['페이트/그랜드 오더', '페그오', 'Fate/Grand Order', 'FGO'],
     ['림버스 컴퍼니', '림버스', 'リンバスカンパニー', 'Limbus Company'],
     ['리그 오브 레전드', '롤', 'LoL', 'League of Legends', 'リーグ・オブ・レジェンド'],
     ['발로란트', 'VALORANT', 'ヴァロラント'],
     ['오버워치', 'Overwatch', 'オーバーウォッチ'],
     ['로스트아크', '로아', 'Lost Ark'],
     ['메이플스토리', '메이플', 'MapleStory', 'メイプルストーリー'],
-    ['던전앤파이터', '던파', 'Dungeon & Fighter', 'アラド戦記'],
+    ['던전앤파이터', '던파', 'Dungeon & Fighter', 'Dungeon and Fighter', 'アラド戦記'],
     ['이터널 리턴', 'Eternal Return'],
     ['마인크래프트', 'Minecraft', 'マインクラフト', 'マイクラ'],
     ['엘든 링', 'エルデンリング', 'Elden Ring'],
@@ -55,7 +55,7 @@
   const TAGS = [['회원 전용', '멤버십 회원 전용', 'Members only', 'メンバー限定']];
   // Left out of the table on purpose: 이리, 마크, 에바, 발로, ZZZ, 東方. They are everyday words, so only a person adds them.
   // Names that are also everyday words or part of them. The matching rule cannot tell these apart, so adding one says so.
-  const COMMON = new Set(['하루', '유니', '스타', '나나', '미나', '마리', '하나', '사랑', '이브', '소라', '노아', '아리', '유이', '별', '달', '봄', '바다', '하늘', '이리', '마크', '에바', '발로', '원피스', '메이플']);
+  const COMMON = new Set(['하루', '유니', '스타', '나나', '미나', '마리', '하나', '사랑', '이브', '소라', '노아', '아리', '유이', '별', '달', '봄', '바다', '하늘', '이리', '마크', '에바', '발로', '원피스', '메이플', '이세돌', 'SAO']);
   const api = { TABLE, TAGS, COMMON };
   globalThis.KarmoNamesTable = api; if (typeof module !== 'undefined') module.exports = api;
 })();

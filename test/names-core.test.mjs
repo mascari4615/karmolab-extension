@@ -11,6 +11,15 @@ test('ordinary words do not trigger short names', () => {
 test('real mentions are found, with or without spaces on either side', () => {
   for (const [name, text] of [['니케', '니케 신캐 뽑기'], ['명조', '[명조] 3.0 업데이트'], ['롤', '롤은 역시'], ['롤', '오늘 롤 5인큐'], ['원신', '원신이 그립다'], ['ニケ', '【ニケ】新キャラ'], ['LoL', 'LoL 롤드컵'], ['블루 아카이브', '블루아카이브 메인 스토리'], ['블루아카이브', '블루 아카이브 메인 스토리'], ['리그오브레전드', '리그 오브 레전드 입문'], ['이터널리턴', '이터널 리턴 시즌'], ['BlueArchive', 'Blue Archive OST'], ['프리렌', '#장송의프리렌 명장면'], ['Frieren', "Frieren's smile"], ['フリーレン', '葬送のフリーレン 2期'], ['Blue Archive', 'BLUEARCHIVE OST'], ['ｆｒｉｅｒｅｎ', 'FRIEREN']]) assert.equal(N.contains(name, text), true, `${name} / ${text}`);
 });
+test('words that only look like a name across a space are left alone', () => {
+  for (const [name, text] of [['아이유', '아이 유치원 등원 브이로그'], ['아이브', '우리 아이 브이로그'], ['이브이', '크리스마스 이브 이벤트'], ['나나미', '바나나 미니 케이크'], ['아이리', '우리 아이 리액션 모음'], ['소아온', '소아 온라인 진료'], ['학원마스', '학원 마스터 클래스'], ['블루아카', '블루 아카데미'], ['아이마스', '온열 아이마스크 솔직 후기'], ['아이마스', '아이 마스크 추천'], ['니케', '니케이 지수 최고치'], ['최애의 아이', '최애의 아이돌 직캠'], ['최애의 아이', '최애의 아이템'], ['原神', '橿原神宮 初詣'], ['原神', '河原神社'], ['LoL', 'my cat did this LOL'], ['LoL', 'Try not to laugh lol'], ['명조', '명조체 무료 글꼴']]) assert.equal(N.contains(name, text), false, `${name} / ${text}`);
+  for (const [name, text] of [['아이유', '아이유 신곡'], ['아이유', '가수 아이 유 의 노래'], ['블루아카', '블루 아카 이벤트'], ['블루아카', '블루 아카는 재밌다'], ['원신', '원신팬 모임'], ['原神', '【原神】新キャラ'], ['니케', '니케는 역시'], ['최애의 아이', '최애의 아이 3기']]) assert.equal(N.contains(name, text), true, `${name} / ${text}`);
+});
+test('marks between the parts of a name do not matter', () => {
+  const found = title => TABLE.filter(names => names.some(name => N.contains(name, title))).map(names => names[0]).join();
+  for (const [title, name] of [['Spy x Family Season 3 Trailer', '스파이 패밀리'], ['Fate Grand Order Summer Event', '페이트/그랜드 오더'], ['リーグオブレジェンド 初心者', '리그 오브 레전드'], ['ソードアートオンライン 名場面', '소드 아트 온라인'], ['Re Zero Season 4', '리제로'], ['ReZero OST', '리제로'], ['Dungeon and Fighter Mobile', '던전앤파이터'], ['붕괴 스타레일 신캐', '붕괴: 스타레일']]) assert.equal(found(title), name, title);
+  assert.equal(N.same('Re:Zero', 're zero'), true); assert.equal(N.same('-', '-'), true); assert.equal(N.same('-', '!'), false);
+});
 test('a name never spans the title and the person', () => {
   const judge = N.build([row('블루 아카이브', 'hide')]);
   assert.equal(judge({ site: 'youtube', title: '하늘은 블루', person: { id: '', name: '아카이브 채널' } }).hide, null);

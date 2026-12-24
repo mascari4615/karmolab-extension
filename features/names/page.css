@@ -21,6 +21,8 @@ html[dark] .kl-names-heart:focus-visible { outline-color: #3ea6ff; }
 /* YouTube: the hover preview covers the picture, so the heart sits with the text, bottom right. */
 .kl-names-corner { position: relative; }
 .kl-names-corner > .kl-names-heart { position: absolute; inset-inline-end: 0; bottom: 0; background: var(--yt-spec-base-background, #fff); opacity: 0; }
+/* A Shorts card keeps its own menu button inside the same box, at the right edge. */
+.shortsLockupViewModelHostOutsideMetadata > .kl-names-heart { inset-inline-end: 40px; }
 [data-kl-card]:is(:hover, :focus-within) .kl-names-heart { opacity: 1; }
 ytd-video-renderer .kl-names-heart { vertical-align: middle; margin-top: 5px; }
 /* Arca: same row as the buttons that are already there. Following and favourite are one heart. */

@@ -1,30 +1,42 @@
 // Names list: recognise one registered name across spellings without catching ordinary words. Pure functions only.
 (() => {
-  const HANGUL = /[가-힣]/, KATA = /[ァ-ヺーｦ-ﾟ]/, LATIN = /[a-z0-9]/;
+  const HANGUL = /[가-힣]/, KATA = /[ァ-ヺーｦ-ﾟ]/, KANJI = /[一-鿿々]/, LATIN = /[a-z0-9]/;
+  // Titles write the same name with or without these, so they count as a gap: Re:Zero, ReZero, Re Zero.
+  const GAP = /[\s・·:/\-‐‑–—'’!&~〜]/;
+  // Everyday words that begin with a name.
+  const LONGER = { 니케: ['니케이'], 명조: ['명조체'], 로아: ['로아큐', '로아커'], 아이마스: ['아이마스크'], 최애의아이: ['최애의아이돌', '최애의아이템'] };
   // A one-syllable name may only be followed by a particle, never by another word.
   const PARTICLE = /^(은|는|이|가|을|를|의|에|도|만|로|과|와|랑|야|요|임|함|부터|까지|에서|처럼|보다|이랑|이나|하고|인데|에게)(?![가-힣])/;
   const COLORS = ['#0c9a8d', '#e5484d', '#3b82f6', '#8b5cf6', '#e64980', '#2f9e44', '#a87b00', '#d9480f'];
   const MAX = { list: 1000, name: 200, also: 20, ids: 10 };
-  const norm = value => String(value ?? '').normalize('NFKC').toLowerCase();
-  const squeeze = value => norm(value).replace(/\s+/g, '');
+  const wide = value => String(value ?? '').normalize('NFKC').replace(/×/g, 'x'), norm = value => wide(value).toLowerCase();
+  const squeeze = value => prepare(norm(value).replace(/\n/g, ' ')).flat || norm(value).replace(/\s+/g, '');
   const same = (a, b) => { const x = squeeze(a); return x !== '' && x === squeeze(b); };
-  // Text without its spaces, plus where every kept character stood. Line breaks stay: they separate title, person and tags.
+  // Text without its gaps, plus where every kept character stood. Line breaks stay: they separate title, person and tags.
   function prepare(value) {
-    const raw = norm(value), map = []; let flat = '';
-    for (let i = 0; i < raw.length; i++) if (raw[i] === '\n' || !/\s/.test(raw[i])) { flat += raw[i]; map.push(i); }
-    return { raw, flat, map };
+    const raw = norm(value), cased = wide(value), map = []; let flat = '';
+    for (let i = 0; i < raw.length; i++) if (raw[i] === '\n' || !GAP.test(raw[i])) { flat += raw[i]; map.push(i); }
+    return { raw, cased: cased.length === raw.length ? cased : raw, flat, map };
   }
   function compile(name) {
-    const n = norm(name).trim(), flat = n.replace(/\s+/g, ''); if (!flat) return () => false;
+    const own = prepare(String(name ?? '').replace(/\s+/g, ' ').trim()), { flat } = own; if (!flat) return () => false;
+    const gap = (map, k) => map[k] - map[k - 1] > 1, gaps = new Set(); for (let k = 1; k < flat.length; k++) if (gap(own.map, k)) gaps.add(k);
+    // "LoL" is the game, "lol" is laughter.
+    const exact = own.cased.length <= 3 && /[a-z][A-Z]/.test(own.cased) ? own.cased : '', longer = LONGER[flat];
     const first = flat[0], last = flat.at(-1), size = [...flat].length;
-    // Spaces may differ in both directions, except for names too short to survive it ("a go" is not "ago").
-    const loose = /\s/.test(n) || size >= (LATIN.test(first) && LATIN.test(last) ? 6 : 3);
+    // Gaps may differ in both directions, except for names too short to survive it ("a go" is not "ago").
+    const loose = gaps.size > 0 || size >= (LATIN.test(first) && LATIN.test(last) ? 6 : 3);
     return text => {
       const hay = loose ? text.flat : text.raw;
       for (let i = hay.indexOf(flat); i >= 0; i = hay.indexOf(flat, i + 1)) {
         const start = loose ? text.map[i] : i, end = loose ? text.map[i + flat.length - 1] + 1 : i + flat.length;
         const before = text.raw[start - 1] || '', after = text.raw.slice(end, end + 6);
         if (HANGUL.test(first) && size <= 2 && HANGUL.test(before)) continue;
+        if (KANJI.test(first) && size <= 2 && KANJI.test(before)) continue;
+        if (exact && text.cased.slice(start, end) !== exact) continue;
+        if (longer?.some(word => hay.startsWith(word, i))) continue;
+        // Reading over a gap the name does not have ("아이유" in "아이 유치원") needs whole words on both sides.
+        if (loose && size > 1) { let over = false; for (let k = 1; k < flat.length && !over; k++) over = gap(text.map, i + k) && !gaps.has(k); if (over && ((HANGUL.test(first) && HANGUL.test(before)) || (HANGUL.test(last) && HANGUL.test(after[0] || '') && !PARTICLE.test(after)))) continue; }
         if (HANGUL.test(first) && size === 1 && HANGUL.test(after[0] || '') && !PARTICLE.test(after)) continue;
         if (KATA.test(first) && size <= 4 && KATA.test(before)) continue;
         if (KATA.test(last) && size <= 4 && KATA.test(after[0] || '')) continue;
