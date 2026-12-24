@@ -49,9 +49,11 @@
     @media (pointer: coarse) { .utility button, .volume-row input, .volume-row input[type="range"] { min-height: 44px; } }
   </style>
   <link rel="stylesheet" href="features/settings-shell.css">
+  <link rel="stylesheet" href="features/names/popup.css">
 </head>
 <body>
   <header><img src="icons/icon-32.png" alt=""><b>KarmoLab</b></header>
+  <section id="namesSection" aria-label="이름 목록"></section>
   <section class="utility" aria-labelledby="nightHeading">
     <h2 id="nightHeading" data-msg="nightHeading"></h2>
     <p id="nightStatus" role="status" data-msg="base64Loading"></p>
@@ -154,6 +156,7 @@
   <script src="features/settings-navigation.js"></script>
   <script src="features/popup-navigation.js"></script>
   <script src="popup.js"></script>
+  <script type="module" src="features/names/popup.mjs"></script>
   <script type="module" src="features/volume-popup.mjs"></script>
   <script type="module" src="features/dark-mode-popup.mjs"></script>
   <script src="features/night-core.js"></script>

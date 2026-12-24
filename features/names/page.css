@@ -1,0 +1,37 @@
+/* Names list on a page. Every mark hangs on an attribute that page.js sets on <html>, so stopping it is one step. */
+html:not([data-kl-peek],[data-kl-hold]) [data-kl-gone] { display: none !important; }
+html[data-kl-peek] [data-kl-gone] { opacity: .38 !important; }
+html[data-kl-peek] [data-kl-gone] :is(#video-title, h3, .title) { text-decoration: line-through !important; }
+html[data-kl-only]:not([data-kl-peek]) [data-kl-plain] { display: none !important; }
+/* With most cards hidden the page would keep asking for more, so loading more waits until this view is off. */
+html[data-kl-only] ytd-continuation-item-renderer { display: none !important; }
+html[data-kl-color] [data-kl-fav] [data-kl-edge] { outline: 3px solid var(--kl-c) !important; outline-offset: 0; }
+html[data-kl-color] a.vrow[data-kl-fav] { box-shadow: inset 4px 0 0 var(--kl-c) !important; background-image: linear-gradient(color-mix(in srgb, var(--kl-c) 9%, transparent) 0 0) !important; }
+
+.kl-names-heart { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; color: #606060; cursor: pointer; }
+.kl-names-heart svg { width: 18px; height: 18px; pointer-events: none; }
+.kl-names-heart[data-on] { color: var(--kl-c); }
+.kl-names-heart[data-on] svg { fill: currentColor; }
+.kl-names-heart:hover { background: #e5e5e5; }
+.kl-names-heart:focus-visible { outline: 2px solid #065fd4; outline-offset: 2px; opacity: 1 !important; }
+html[dark] .kl-names-heart:not([data-on]) { color: #d6d6d6; }
+html[dark] .kl-names-heart:hover { background: #353535; }
+html[dark] .kl-names-heart:focus-visible { outline-color: #3ea6ff; }
+/* YouTube: the hover preview covers the picture, so the heart sits with the text, bottom right. */
+.kl-names-corner { position: relative; }
+.kl-names-corner > .kl-names-heart { position: absolute; inset-inline-end: 0; bottom: 0; background: var(--yt-spec-base-background, #fff); opacity: 0; }
+[data-kl-card]:is(:hover, :focus-within) .kl-names-heart { opacity: 1; }
+ytd-video-renderer .kl-names-heart { vertical-align: middle; margin-top: 5px; }
+/* Arca: same row as the buttons that are already there. Following and favourite are one heart. */
+html[data-kl-names] a.vrow { position: relative; }
+html[data-kl-names] a.vrow .karmo-btns .like { display: none; }
+a.vrow .kl-names-heart { width: 24px; height: 22px; border-radius: 2px; color: #888; background: #fff; border: 1px solid #bbb; opacity: 0; }
+a.vrow .kl-names-heart svg { width: 14px; height: 14px; }
+a.vrow .karmo-btns .kl-names-heart { padding: 0; order: -1; }
+a.vrow .karmo-btns .kl-names-heart[data-on] { color: var(--kl-c); }
+a.vrow > .kl-names-box { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); z-index: 2; display: inline-flex; }
+@media (hover: none), (pointer: coarse) {
+  .kl-names-heart, .kl-names-corner > .kl-names-heart, a.vrow .kl-names-heart { opacity: 1; }
+  .kl-names-heart { width: 44px; height: 44px; }
+  a.vrow .kl-names-heart { width: 34px; height: 30px; }
+}

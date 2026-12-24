@@ -124,6 +124,9 @@ function sourceChannel(href, needsCanonical = false, ask = true) {
 
 /* 인사이트 모듈이 쓰는 입구. 대기 중인 확인 건수는 한 번에 몰리지 않게 조절하는 데 씀 */
 globalThis.KarmoArca = {
+  person: personOf,
+  follow: (key, name) => apiRef.like(key, name),
+  block: (key, name) => apiRef.block(key, name),
   resolveHref,
   sourceChannel,
   pendingCount: () => idPending.size,
@@ -139,6 +142,15 @@ function isUnique(el, key) {
 }
 
 const isAccount = (el) => el.closest(".user-info")?.querySelector(".user-icon")?.getAttribute("title") === "계정";
+
+/* 목록 줄의 글쓴이. 이미 아는 번호만 쓰고 새로 묻지 않음. 이름 목록 (features/names) 이 씀 */
+function personOf(row) {
+  const el = row.querySelector(".user-info [data-filter]");
+  let key = el?.getAttribute("data-filter");
+  if (!key || !apiRef?.ready) return null;
+  if (!key.includes("#") && isAccount(el)) key = resolveHref(row.getAttribute("href"), apiRef.settings, false);
+  return key && isUnique(el, key) ? { key, name: el.textContent.trim() || key } : null;
+}
 
 /* 숨긴 줄을 아래 블록에 올릴 정보. 목록 줄은 kind post */
 function summary(row, key, name) {

@@ -359,6 +359,16 @@
       records[key] = record; indexRecords(); schedule();
       KarmoBlockUndo.show(key, record, async () => { autoAllowed.add(person.id); await chrome.storage.local.set({ [exemption]: { name:person.name, created:Date.now() } }); }, schedule);
     } finally { autoPending.delete(person.id); }
+  },
+  // Used by the names list: what is already known about a card, and blocking it without the confirmation.
+  on: () => enabled, layout,
+  person(root) { const known = owner(root) || metadata.get(videoId(root)); return known ? { id: known.handle || known.id, name: known.name } : null; },
+  async block(root) {
+    const id = videoId(root), known = owner(root); let person = known || videoOwner(root, true);
+    for (let wait = 0; !person && metadata.get(id) !== false && wait < 25; wait++) { await new Promise(done => setTimeout(done, 200)); person = metadata.get(id); }
+    if (!enabled || !person) return false;
+    const button = document.createElement('button'), label = document.createElement('span'); label.className = 'kl-block-label'; button.append(label);
+    await addBlock(person, button); return blocked(person.id);
   }, request(root) {
     const button = root.querySelector('.kl-block-button--comment');
     if (!button || !enabled || button.disabled) return false;
@@ -406,7 +416,7 @@
   function layout() {
     for (const shelf of document.querySelectorAll(shelves)) {
       const items = [...shelf.querySelectorAll(cards)];
-      const hidden = items.filter(item => item.closest('.kl-block-hidden'));
+      const hidden = items.filter(item => item.closest('.kl-block-hidden,[data-kl-gone]'));
       // 소유자 미확인 카드는 유지, 모든 카드가 차단된 묶음만 숨김
       conceal(shelf, items.length > 0 && hidden.length === items.length, 'kl-block-empty');
       const reflow = shelf.matches('grid-shelf-view-model') && hidden.length > 0;

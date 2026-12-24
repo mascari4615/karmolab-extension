@@ -1,0 +1,61 @@
+// Other spellings the list fills in by itself. First column is the name shown. Checked by hand; short forms come from everyday use.
+(() => {
+  const TABLE = [
+    ['블루 아카이브', '블아', '블루아카', 'ブルーアーカイブ', 'ブルアカ', 'Blue Archive'],
+    ['원신', '原神', 'Genshin Impact', 'Genshin'],
+    ['붕괴: 스타레일', '스타레일', '붕스', '崩壊：スターレイル', 'スターレイル', 'Honkai: Star Rail', 'Star Rail'],
+    ['젠레스 존 제로', '젠존제', 'ゼンレスゾーンゼロ', 'ゼンゼロ', 'Zenless Zone Zero'],
+    ['명조: 워더링 웨이브', '명조', '鳴潮', 'Wuthering Waves'],
+    ['승리의 여신: 니케', '니케', '勝利の女神：NIKKE', 'NIKKE'],
+    ['명일방주', 'アークナイツ', 'Arknights'],
+    ['우마무스메', '우마무스메 프리티 더비', 'ウマ娘', 'Uma Musume'],
+    ['페이트/그랜드 오더', '페그오', '페이트 그랜드 오더', 'Fate/Grand Order', 'FGO'],
+    ['림버스 컴퍼니', '림버스', 'リンバスカンパニー', 'Limbus Company'],
+    ['리그 오브 레전드', '롤', 'LoL', 'League of Legends', 'リーグ・オブ・レジェンド'],
+    ['발로란트', 'VALORANT', 'ヴァロラント'],
+    ['오버워치', 'Overwatch', 'オーバーウォッチ'],
+    ['로스트아크', '로아', 'Lost Ark'],
+    ['메이플스토리', '메이플', 'MapleStory', 'メイプルストーリー'],
+    ['던전앤파이터', '던파', 'Dungeon & Fighter', 'アラド戦記'],
+    ['이터널 리턴', 'Eternal Return'],
+    ['마인크래프트', 'Minecraft', 'マインクラフト', 'マイクラ'],
+    ['엘든 링', 'エルデンリング', 'Elden Ring'],
+    ['몬스터 헌터', '몬헌', 'モンスターハンター', 'モンハン', 'Monster Hunter'],
+    ['포켓몬', '포켓몬스터', 'ポケモン', 'ポケットモンスター', 'Pokemon', 'Pokémon'],
+    ['스플래툰', 'スプラトゥーン', 'Splatoon'],
+    ['젤다의 전설', '젤다', 'ゼルダの伝説', 'ゼルダ', 'The Legend of Zelda', 'Zelda'],
+    ['트릭컬 리바이브', '트릭컬', 'トリッカル', 'Trickcal'],
+    ['프로젝트 세카이', '프로세카', 'プロジェクトセカイ', 'プロセカ', 'Project Sekai'],
+    ['뱅드림', 'バンドリ', 'BanG Dream'],
+    ['러브 라이브', '럽라', 'ラブライブ', 'Love Live'],
+    ['아이돌마스터', '아이마스', 'アイドルマスター', 'アイマス', 'THE IDOLM@STER'],
+    ['학원 아이돌마스터', '학원마스', '学園アイドルマスター', '学マス', 'Gakuen Idolmaster'],
+    ['동방 프로젝트', '東方Project', '東方プロジェクト', 'Touhou'],
+    ['장송의 프리렌', '프리렌', '葬送のフリーレン', 'フリーレン', 'Frieren'],
+    ['봇치 더 록', '봇치', 'ぼっち・ざ・ろっく', 'ぼざろ', 'Bocchi the Rock'],
+    ['귀멸의 칼날', '귀칼', '鬼滅の刃', 'Demon Slayer', 'Kimetsu no Yaiba'],
+    ['주술회전', '呪術廻戦', 'Jujutsu Kaisen'],
+    ['체인소 맨', 'チェンソーマン', 'Chainsaw Man'],
+    ['최애의 아이', '推しの子', 'Oshi no Ko'],
+    ['스파이 패밀리', 'スパイファミリー', 'SPY×FAMILY', 'SPY FAMILY'],
+    ['원피스', 'ワンピース', 'One Piece'],
+    ['던전밥', 'ダンジョン飯', 'Delicious in Dungeon'],
+    ['진격의 거인', '進撃の巨人', 'Attack on Titan'],
+    ['에반게리온', 'エヴァンゲリオン', 'エヴァ', 'Evangelion'],
+    ['건담', 'ガンダム', 'Gundam'],
+    ['소드 아트 온라인', '소아온', 'ソードアート・オンライン', 'Sword Art Online', 'SAO'],
+    ['리제로', 'リゼロ', 'Re:Zero', 'Re:ゼロから始める異世界生活'],
+    ['하츠네 미쿠', '初音ミク', 'Hatsune Miku'],
+    ['보컬로이드', 'ボーカロイド', 'ボカロ', 'Vocaloid'],
+    ['홀로라이브', 'ホロライブ', 'hololive'],
+    ['니지산지', 'にじさんじ', 'NIJISANJI'],
+    ['스텔라이브', 'StelLive', 'ステライブ'],
+    ['이세계아이돌', '이세돌', 'ISEGYE IDOL'],
+  ];
+  const TAGS = [['회원 전용', '멤버십 회원 전용', 'Members only', 'メンバー限定']];
+  // Left out of the table on purpose: 이리, 마크, 에바, 발로, ZZZ, 東方. They are everyday words, so only a person adds them.
+  // Names that are also everyday words or part of them. The matching rule cannot tell these apart, so adding one says so.
+  const COMMON = new Set(['하루', '유니', '스타', '나나', '미나', '마리', '하나', '사랑', '이브', '소라', '노아', '아리', '유이', '별', '달', '봄', '바다', '하늘', '이리', '마크', '에바', '발로', '원피스', '메이플']);
+  const api = { TABLE, TAGS, COMMON };
+  globalThis.KarmoNamesTable = api; if (typeof module !== 'undefined') module.exports = api;
+})();

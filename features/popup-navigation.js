@@ -7,6 +7,7 @@
   const arca = document.createElement('iframe'); arca.src = 'features/arca/options.html'; arca.title = '아카라이브 설정'; arca.className = 'kl-settings-frame'; arca.id = 'arcaSettingsFrame'; arca.hidden = true;
   const arcaSection = section('arcaHeading'); arcaSection.append(arca);
   const navigation = globalThis.KarmoSettingsNavigation(host, [
+    { id:'names', title:'이름 목록', en:'Names', nodes:[node('namesSection')] },
     { id:'youtube', title:'유튜브', en:'YouTube', nodes:[youtube] },
     { id:'arca', title:'아카라이브', en:'Arca.live', nodes:[section('arcaHeading')] },
     { id:'dcinside', title:'디시인사이드', en:'DC Inside', nodes:[section('dcinsideHeading')] },

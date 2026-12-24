@@ -23,6 +23,8 @@
   const PANEL = "karmo-panel";
   const EXEMPT = "karmo-exempt";
   const MANAGER = "karmo-block-manager";
+  // 이름 목록 (features/names) 이 켜진 화면의 목록 줄은 그쪽 색만 씀. 뜻이 다른 색이 겹치지 않게
+  const UNNAMED = ":not(html[data-kl-names] a.vrow)";
   const BAN_ICON = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></svg>';
 
   const style = document.createElement("style");
@@ -54,11 +56,11 @@
     .${BTNS} .x:hover { color: #c00; border-color: #c00; }
     .${BTNS} .like:hover, .${BTNS} .like.on { color: #e0457b; border-color: #e0457b; }
     .${BTNS} .like.on { opacity: 1; }
-    [data-karmo-link="pill"] .${MULTI}, [data-karmo-link="tint"] .${MULTI} { box-shadow: inset 5px 0 0 var(--karmo-c); }
-    [data-karmo-link="tint"] .${MULTI} { background: color-mix(in srgb, var(--karmo-c) 14%, transparent) !important; }
-    [data-karmo-link="pill"] .${MULTI} [data-karmo-nick], [data-karmo-link="tint"] .${MULTI} [data-karmo-nick] {
+    [data-karmo-link="pill"] .${MULTI}${UNNAMED}, [data-karmo-link="tint"] .${MULTI}${UNNAMED} { box-shadow: inset 5px 0 0 var(--karmo-c); }
+    [data-karmo-link="tint"] .${MULTI}${UNNAMED} { background: color-mix(in srgb, var(--karmo-c) 14%, transparent) !important; }
+    [data-karmo-link="pill"] .${MULTI}${UNNAMED} [data-karmo-nick], [data-karmo-link="tint"] .${MULTI}${UNNAMED} [data-karmo-nick] {
       background: var(--karmo-c); color: #fff !important; border-radius: 9px; padding: 0 6px; text-decoration: none; }
-    .${LIKE} { background: color-mix(in srgb, var(--karmo-like, #ff5c8c) 16%, transparent) !important; }
+    .${LIKE}${UNNAMED} { background: color-mix(in srgb, var(--karmo-like, #ff5c8c) 16%, transparent) !important; }
     .${EXEMPT} { background-image: repeating-linear-gradient(135deg, rgba(110,110,110,.13) 0 6px, transparent 6px 12px) !important; }
     .${EXEMPT} [data-karmo-nick] { text-decoration: line-through; opacity: .75; }
     .${EXEMPT} [data-karmo-ex]::after { content: "차단됨, " attr(data-karmo-ex); display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 3px; text-decoration: none; font-size: 11px; color: #fff; background: #a33; }
