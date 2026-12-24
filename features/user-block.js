@@ -364,7 +364,8 @@
   on: () => enabled, layout,
   person(root) { const known = owner(root) || metadata.get(videoId(root)); return known ? { id: known.handle || known.id, name: known.name } : null; },
   async lookup(root) {
-    const id = videoId(root); let person = owner(root) || videoOwner(root, true);
+    const id = videoId(root); if (metadata.get(id) === false) metadata.delete(id); // 직접 다시 물은 것이므로 한 번 더 확인
+    let person = owner(root) || videoOwner(root, true);
     for (let wait = 0; id && !person && metadata.get(id) !== false && wait < 25; wait++) { await new Promise(done => setTimeout(done, 200)); person = metadata.get(id); }
     return person || null;
   },
@@ -372,7 +373,7 @@
     const person = await this.lookup(root);
     if (!enabled || !person) return false;
     const button = document.createElement('button'), label = document.createElement('span'); label.className = 'kl-block-label'; button.append(label);
-    await addBlock(person, button); return blocked(person.id);
+    await addBlock(person, button); return blocked(person.id) ? true : button._blockOperation?.cancelled ? 'undone' : false;
   }, request(root) {
     const button = root.querySelector('.kl-block-button--comment');
     if (!button || !enabled || button.disabled) return false;
@@ -418,9 +419,11 @@
       && rect.top < innerHeight / 2 && rect.bottom > innerHeight / 2;
   }
   function layout() {
+    // 이름 목록이 숨기기를 멈춘 동안에는 그 카드들을 보이는 것으로 셈
+    const root = document.documentElement, gone = root.hasAttribute('data-kl-hold') || root.hasAttribute('data-kl-peek') ? '.kl-block-hidden' : '.kl-block-hidden,[data-kl-gone]';
     for (const shelf of document.querySelectorAll(shelves)) {
       const items = [...shelf.querySelectorAll(cards)];
-      const hidden = items.filter(item => item.closest('.kl-block-hidden,[data-kl-gone]'));
+      const hidden = items.filter(item => item.closest(gone));
       // 소유자 미확인 카드는 유지, 모든 카드가 차단된 묶음만 숨김
       conceal(shelf, items.length > 0 && hidden.length === items.length, 'kl-block-empty');
       const reflow = shelf.matches('grid-shelf-view-model') && hidden.length > 0;

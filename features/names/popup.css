@@ -8,6 +8,8 @@
 #namesSection ul { max-height: none; overflow: visible; }
 #namesSection li { display: block; min-width: 0; padding: 0; border-top: 1px solid var(--kl-line); }
 #namesSection li:last-child { border-bottom: 1px solid var(--kl-line); }
+.kn-part, #namesOlder { display: contents; }
+#namesSection li { scroll-margin: 52px 0 48px; }
 #namesSection h2 { font-size: 13px; font-weight: 650; color: var(--kl-muted); margin: 16px 16px 4px; }
 #namesSection p { font-size: 13px; color: var(--kl-muted); margin: 0; padding: 8px 16px; }
 .kn-page { display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 0 16px; margin-top: -16px; border-bottom: 1px solid var(--kl-line); color: var(--kl-muted); position: sticky; top: -16px; background: var(--kl-bg); z-index: 1; }
@@ -27,6 +29,10 @@
 .kn-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kn-count { color: var(--kl-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .kn-pick .kn-count { padding: 0 12px; }
+#namesSection .kn-old { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--row); padding: 0 16px 0 30px; }
+.kn-head .kn-count { flex: none; }
+#namesSection .kn-check { display: flex; align-items: center; justify-content: space-between; min-height: var(--row); color: var(--kl-text); }
+#namesSection .kn-check input { width: 18px; height: 18px; margin: 0; }
 #namesSection .kn-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0 16px; }
 .kn-head i { width: 4px; height: 20px; flex: none; background: var(--c); }
 .kn-hide .kn-head i { background: none; box-sizing: border-box; border: 1px solid var(--kl-muted); }

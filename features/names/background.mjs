@@ -34,17 +34,26 @@ chrome.storage.onChanged.addListener((changes, area) => {
   const sites = value => JSON.stringify(value?.sites || {});
   if (sites(changes[store.KEY].oldValue) !== sites(changes[store.KEY].newValue)) void sync().catch(warn);
 });
-for (const event of [chrome.permissions.onRemoved, chrome.permissions.onAdded]) event.addListener(() => void sync().catch(warn));
+chrome.permissions.onRemoved.addListener(() => void sync().catch(warn));
+// The popup closes when the browser asks for permission, so what it was turning on waits here.
+const WANTED = 'karmolabNamesWanted';
+chrome.permissions.onAdded.addListener(() => void (async () => {
+  const wanted = (await chrome.storage.session.get(WANTED))[WANTED];
+  if (wanted && SITES[wanted.site] && Date.now() - wanted.at < 3e5 && await allowed(SITES[wanted.site][0])) { await chrome.storage.session.remove(WANTED); await store.setSites({ [wanted.site]: true }); }
+  await sync();
+})().catch(warn));
 void store.tidyTrial().catch(warn);
 void sync().catch(warn); // also brings the registrations back after an extension update
 
 const popupOnly = {
   'names.get': async () => (await store.tidyTrial(), { ...await store.read(), trial: await store.readTrial(), subs: await store.subsCount(), granted: { youtube: await allowed(SITES.youtube[0]), arca: await allowed(SITES.arca[0]) } }),
   'names.sites': async message => ({ sites: await store.setSites(Object.fromEntries(Object.keys(SITES).filter(site => typeof message.sites?.[site] === 'boolean').map(site => [site, message.sites[site]]))) }),
+  'names.want': async message => { if (SITES[message.site]) await chrome.storage.session.set({ [WANTED]: { site: message.site, at: Date.now() } }); return {}; },
   'names.trial': async message => { await ({ start: store.startTrial, stop: store.stopTrial, clear: store.clearTrial, noticed: () => store.answerTrial(message.value) })[message.op](); return {}; },
 };
 const shared = {
   'names.edit': message => store.edit(message),
+  'names.excuse': async message => { await store.excuse(message.mark); return {}; },
   'names.press': async message => { await store.countPress(message.what); return {}; },
   'names.cards': async message => { await store.countCards(Array.isArray(message.items) ? message.items : []); return {}; },
   'names.subs': async message => { await store.rememberSubs(Array.isArray(message.ids) ? message.ids : []); return {}; },

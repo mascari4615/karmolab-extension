@@ -1,9 +1,9 @@
 // The list has one writer: every page and the popup ask the service worker, which applies changes one at a time.
 import './core.js';
 import './table.js';
-const core = globalThis.KarmoNames, { TABLE, TAGS } = globalThis.KarmoNamesTable;
-export const KEY = 'karmolabNames', TRIAL = 'karmolabNamesTrial', SEEN = 'karmolabNamesSeen';
-const COUNTS = ['fav', 'hide', 'outside', 'unknown', 'alias', 'undo', 'wrongFav', 'wrongHide'];
+const core = globalThis.KarmoNames, { TABLE, TAGS, COMMON } = globalThis.KarmoNamesTable;
+export const KEY = 'karmolabNames', TRIAL = 'karmolabNamesTrial', SEEN = 'karmolabNamesSeen', EXCUSED = 'karmolabNamesExcused';
+const COUNTS = ['fav', 'hide', 'outside', 'unknown', 'alias', 'openFav', 'openOther', 'undo', 'wrongFav', 'wrongHide'], PRESSES = COUNTS.slice(5);
 let tail = Promise.resolve();
 export const serial = action => { const run = tail.then(action); tail = run.catch(() => {}); return run; };
 export async function read() {
@@ -20,14 +20,16 @@ export const edit = message => serial(async () => {
   let changed = null, prev = entry ? structuredClone(entry) : null;
   if (message.op === 'put') {
     const stance = message.stance === 'hide' ? 'hide' : 'fav', person = typeof message.person === 'string' ? message.person : '', where = message.where === 'tag' ? 'tag' : undefined;
-    const old = core.find(list, { name: message.name, id: person, where });
+    const picked = message.person !== undefined, old = core.find(list, { name: message.name, id: person, where, person: picked });
     if (old?.stance === stance && core.active(old)) return { entry: old, prev: old, already: true };
     prev = old ? structuredClone(old) : null;
     if (old) { flip(old, stance, list); delete old.until; delete old.span; changed = old; } // a period that ran out starts over
     else {
       if (list.length >= core.MAX.list) throw new Error(`이름은 ${core.MAX.list}개까지`);
-      const row = spellings(message.name, where), name = row?.[0] || message.name;
-      changed = core.clean({ id: state.next, name, also: row ? row.slice(1) : [], stance, color: stance === 'fav' ? core.freeColor(list) : undefined, ids: person ? [person] : [], where, sites: where ? message.sites : undefined });
+      // A channel keeps its own name. Named like a work or an everyday word, it colours that channel only.
+      const known = spellings(message.name, where), row = person ? null : known, name = row?.[0] || message.name;
+      const only = Boolean(person) && (Boolean(known) || COMMON.has(name) || [...core.squeeze(name)].length <= 2);
+      changed = core.clean({ id: state.next, name, also: row ? row.slice(1) : [], stance, only, color: stance === 'fav' ? core.freeColor(list) : undefined, ids: person ? [person] : [], where, sites: where ? message.sites : undefined });
       if (!changed) throw new Error('이름이 비어 있음');
       list.push(changed); state.next++;
     }
@@ -41,6 +43,7 @@ export const edit = message => serial(async () => {
   else if (message.op === 'color' && core.COLORS.includes(message.color)) { entry.color = message.color; changed = entry; }
   else if (message.op === 'span' && [0, 3, 7].includes(message.days)) { if (message.days) { entry.until = Date.now() + message.days * 864e5; entry.span = message.days; } else { delete entry.until; delete entry.span; } changed = entry; }
   else if (message.op === 'also') { entry.also = core.clean({ ...entry, also: message.also }).also; changed = entry; }
+  else if (message.op === 'only' && entry.ids) { if (message.only) entry.only = true; else delete entry.only; changed = entry; }
   else throw new Error('지원하지 않는 요청');
   await write(state);
   return { entry: changed, prev };
@@ -48,9 +51,15 @@ export const edit = message => serial(async () => {
 function flip(entry, stance, list) {
   entry.stance = stance;
   // From here on the row blocks the name itself. One account is blocked by the older per-site lists.
-  if (stance === 'hide') { delete entry.ids; delete entry.nick; }
+  if (stance === 'hide') { delete entry.ids; delete entry.nick; delete entry.only; }
   if (stance === 'fav') { delete entry.until; delete entry.span; entry.color ||= core.freeColor(list.filter(item => item !== entry)); }
 }
+// Cards the person marked as a wrong hit, as unreadable marks. Kept for two months, so a page reload does not bring them back.
+export const excuse = mark => serial(async () => {
+  if (typeof mark !== 'string' || !/^[0-9a-z]{1,20}$/.test(mark)) return;
+  const old = ((await chrome.storage.local.get(EXCUSED))[EXCUSED] || []).filter(item => item[0] !== mark && item[1] > Date.now() - 60 * 864e5);
+  await chrome.storage.local.set({ [EXCUSED]: [...old, [mark, Date.now()]].slice(-500) });
+});
 export const setSites = sites => serial(async () => { const state = await read(); state.sites = { ...state.sites, ...sites }; await write(state); return state.sites; });
 
 // ---- seven day trial: counts only, on this device. No names, titles or addresses are kept.
@@ -96,7 +105,7 @@ export const countCards = items => serial(() => record(async (counts, seen) => {
     if (inside === null) counts.unknown++; else if (!inside) counts.outside++;
   }
 }));
-export const countPress = what => serial(() => ['undo', 'wrongFav', 'wrongHide'].includes(what) ? record(counts => { counts[what]++; }) : null);
+export const countPress = what => serial(() => PRESSES.includes(what) ? record(counts => { counts[what] = (counts[what] || 0) + 1; }) : null);
 // Only a reading that reached the end counts: with half a list, half the followed people would look new.
 export const rememberSubs = ids => serial(() => record(async (counts, seen) => {
   const all = new Set();

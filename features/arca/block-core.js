@@ -605,7 +605,10 @@
           c.classList.remove(HIDDEN, HL, LIKE, MULTI);
           c.removeAttribute("data-karmo-row");
           c.style.removeProperty("--karmo-c");
-          c.querySelectorAll(`.${BTNS}`).forEach((n) => n.remove());
+          // 이름 목록이 붙인 표시는 복사본에서 뺌. 남기면 복구 목록에서도 숨음
+          for (const name of ["data-kl-gone", "data-kl-fav", "data-kl-plain", "data-kl-card"]) c.removeAttribute(name);
+          c.style.removeProperty("--kl-c");
+          c.querySelectorAll(`.${BTNS}, .kl-names-box`).forEach((n) => n.remove());
           const un = document.createElement("button");
           un.type = "button";
           un.className = "un";

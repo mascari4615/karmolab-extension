@@ -51,6 +51,7 @@
 
   // One account only: a blocked person, or a favourite picked from a board nickname. Display names repeat across people.
   const byAccount = entry => Boolean(entry.ids?.length) && (entry.stance === 'hide' || Boolean(entry.nick));
+  // only: a channel picked from a card whose name is an everyday word ("하루") or a work. It colours that channel, not titles.
   const active = (entry, now = Date.now()) => !entry.until || entry.until > now;
   // list entry: { id, name, also[], stance: 'fav' | 'hide', color?, until?, span?, ids?, nick?, where?: 'tag', sites? }
   // card: { site, title, person: { id, name, nick? }, place, tags[] }
@@ -58,11 +59,12 @@
   function build(list, now = Date.now()) {
     const rules = list.filter(entry => active(entry, now)).map(entry => {
       const names = byAccount(entry) ? [] : [entry.name, ...(entry.also || [])];
-      return { entry, fav: entry.stance !== 'hide', tag: entry.where === 'tag', ids: new Set(entry.ids || []), names, keys: names.map(squeeze), tests: entry.where === 'tag' ? [] : names.map(compile) };
+      return { entry, fav: entry.stance !== 'hide', tag: entry.where === 'tag', ids: new Set(entry.ids || []), names, keys: names.map(squeeze), tests: entry.where === 'tag' || entry.only ? [] : names.map(compile) };
     });
     return card => {
       const who = card.person || {}, whoKey = squeeze(who.name), tags = (card.tags || []).map(squeeze);
-      const text = prepare([card.title, who.name, card.place, ...(card.tags || [])].filter(Boolean).join('\n'));
+      // On a channel's own page its name is on every card and says nothing about one video.
+      const text = prepare([card.title, card.implied ? '' : who.name, card.place, ...(card.tags || [])].filter(Boolean).join('\n'));
       const hits = [];
       for (const rule of rules) {
         if (rule.entry.sites && !rule.entry.sites.includes(card.site)) continue;
@@ -88,6 +90,7 @@
     const ids = (Array.isArray(raw.ids) ? raw.ids : []).filter(value => /^[a-z]+:.{1,200}$/.test(value)).slice(0, MAX.ids);
     if (ids.length) entry.ids = ids;
     if (raw.nick === true && ids.length) entry.nick = true;
+    if (raw.only === true && ids.length && entry.stance === 'fav') entry.only = true;
     if (raw.where === 'tag') entry.where = 'tag';
     const sites = (Array.isArray(raw.sites) ? raw.sites : []).filter(value => /^[a-z]{2,20}$/.test(value));
     if (sites.length) entry.sites = sites;
@@ -96,8 +99,8 @@
   const cleanList = raw => (Array.isArray(raw) ? raw : []).map(clean).filter(Boolean).slice(0, MAX.list);
   const freeColor = list => COLORS.find(color => !list.some(entry => entry.stance === 'fav' && entry.color === color)) || COLORS[list.length % COLORS.length];
   // The row a name already has: the same account first, then the same spelling with the same reach.
-  const find = (list, { name, id, where }) => (id && list.find(entry => entry.ids?.includes(id)))
-    || list.find(entry => !byAccount(entry) && (entry.where || '') === (where || '') && [entry.name, ...entry.also].some(value => same(value, name))) || null;
+  const find = (list, { name, id, where, person }) => (id && list.find(entry => entry.ids?.includes(id)))
+    || list.find(entry => !byAccount(entry) && (!entry.only || person) && (entry.where || '') === (where || '') && [entry.name, ...entry.also].some(value => same(value, name))) || null;
 
   // The seven day trial, counted in local calendar days. Colours stay off for one whole day.
   const dayKey = (now = Date.now()) => { const d = new Date(now); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

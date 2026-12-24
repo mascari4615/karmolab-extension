@@ -24,6 +24,12 @@ test('a name never spans the title and the person', () => {
   const judge = N.build([row('블루 아카이브', 'hide')]);
   assert.equal(judge({ site: 'youtube', title: '하늘은 블루', person: { id: '', name: '아카이브 채널' } }).hide, null);
 });
+test('on a channel page its own name colours nothing by itself', () => {
+  const judge = N.build([row('블루 아카이브', 'fav')]), person = { id: 'youtube:@ba', name: '블루 아카이브 공식' };
+  assert.equal(judge({ site: 'youtube', title: '새 소식', person, implied: true }).favs.length, 0);
+  assert.equal(judge({ site: 'youtube', title: '블루 아카이브 새 소식', person, implied: true }).favs.length, 1);
+  assert.equal(judge({ site: 'youtube', title: '새 소식', person }).favs.length, 1, 'elsewhere it does');
+});
 test('order: blocked account, favourite person, blocked word, favourite word', () => {
   const judge = N.build([row('티메토', 'fav', { also: ['Timeto'] }), row('리그 오브 레전드', 'hide', { also: ['롤'] }), row('프리렌', 'fav'), row('스포', 'hide'), row('ㅇㅇ', 'hide', { ids: ['x:1'] })]);
   assert.equal(judge({ site: 'x', title: '롤 배치고사', person: { id: 'a', name: '티메토' } }).hide, null, 'a favourite playing a blocked game stays');
