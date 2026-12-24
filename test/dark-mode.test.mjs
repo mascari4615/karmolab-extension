@@ -100,6 +100,7 @@ test('registrations made before the player button existed are upgraded on worker
   const updated = [];
   globalThis.chrome = {
     runtime: { id: 'fixture', getURL: file => file, onMessage: { addListener() {} } },
+    storage: { local: { get: async () => ({}) } },
     scripting: {
       getRegisteredContentScripts: async () => [{ id: 'darkv-old', js: ['features/dark-mode-video.js'] }, { id: 'other', js: ['x.js'] }],
       updateContentScripts: async scripts => updated.push(...scripts),

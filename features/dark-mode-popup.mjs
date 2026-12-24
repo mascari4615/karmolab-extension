@@ -1,6 +1,7 @@
 import { siteInfo } from './volume-core.mjs';
 const button = document.getElementById('darkModeSite'), status = document.getElementById('darkModeStatus');
 const msg = key => chrome.i18n.getMessage(key);
+const isRegistered = async (prefix, pattern) => (await chrome.scripting.getRegisteredContentScripts()).some(script => script.id.startsWith(prefix) && script.matches.includes(pattern));
 let tab, site, enabled = false;
 async function render() {
   button.disabled = true;
@@ -8,7 +9,7 @@ async function render() {
     [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     site = siteInfo(tab.url);
     const { darkModeSites = [] } = await chrome.storage.local.get('darkModeSites');
-    enabled = darkModeSites.includes(site.pattern) && await chrome.permissions.contains({ origins: [site.pattern] });
+    enabled = darkModeSites.includes(site.pattern) && await isRegistered('dark-', site.pattern) && await chrome.permissions.contains({ origins: [site.pattern] });
     status.textContent = site.host + ': ' + msg(enabled ? 'darkModeOn' : 'darkModeOff');
     button.textContent = msg(enabled ? 'darkModeDisable' : 'darkModeEnable');
     button.disabled = false;
@@ -34,8 +35,7 @@ async function renderVideo() {
   try {
     const [current] = await chrome.tabs.query({ active: true, currentWindow: true }), info = siteInfo(current.url), host = new URL(current.url).hostname;
     const { darkVideoSites = [] } = await chrome.storage.local.get('darkVideoSites');
-    const registered = await chrome.scripting.getRegisteredContentScripts({ ids: ['darkv-' + Array.from(new TextEncoder().encode(info.pattern), byte => byte.toString(16).padStart(2, '0')).join('')] });
-    videoOn = registered.length > 0 && darkVideoSites.includes(host) && await chrome.permissions.contains({ origins: [info.pattern] });
+    videoOn = darkVideoSites.includes(host) && await isRegistered('darkv-', info.pattern) && await chrome.permissions.contains({ origins: [info.pattern] });
     videoStatus.textContent = msg(videoOn ? 'darkVideoOn' : 'darkVideoOff');
     videoButton.textContent = msg(videoOn ? 'darkVideoDisable' : 'darkVideoEnable');
     guardButton.hidden = !videoOn;

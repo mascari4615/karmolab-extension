@@ -1,6 +1,9 @@
 import { volumeValue, siteInfo, volumeScriptId } from './volume-core.mjs';
+import { restoreScripts } from './site-scripts.mjs';
 let creating;
-let updating = Promise.resolve();
+const siteScript = pattern => ({ id: volumeScriptId(pattern), matches: [pattern], js: ['features/volume-page.js'], allFrames: true, runAt: 'document_start', persistAcrossSessions: true });
+// Volume changes queue behind this, so a script is never registered twice.
+let updating = preferences().then(sites => restoreScripts(Object.keys(sites).map(origin => siteScript(siteInfo(origin).pattern)))).catch(error => console.warn('KarmoLab volume registration:', error.message));
 async function audio(operation, data = {}) {
   const contexts = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'], documentUrls: [chrome.runtime.getURL('features/volume-offscreen.html')] });
   if (!contexts.length) {
@@ -23,8 +26,8 @@ async function apply(message) {
   const before = await audio('status', { tabId: tab.id });
   let started = false;
   try {
-    const id = volumeScriptId(site.pattern);
-    if (!(await chrome.scripting.getRegisteredContentScripts({ ids: [id] })).length) await chrome.scripting.registerContentScripts([{ id, matches: [site.pattern], js: ['features/volume-page.js'], allFrames: true, runAt: 'document_start', persistAcrossSessions: true }]);
+    const script = siteScript(site.pattern);
+    if (!(await chrome.scripting.getRegisteredContentScripts({ ids: [script.id] })).length) await chrome.scripting.registerContentScripts([script]);
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['features/volume-page.js'] });
     if (percent > 100 && !before.active) {
       await audio('prepare');

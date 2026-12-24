@@ -29,7 +29,7 @@
 | 쇼츠 올린 날짜 표시 | `features/shorts-date.js`, `.css` | 팝업 체크 (`chrome.storage.sync` 의 `shortsDate`) |
 | 오늘 본 쇼츠의 영상 수와 재시청 포함 횟수 | `features/shorts-count.js`, 날짜 배지 아래 표시 | 팝업 집계 체크와 표시 설정 (`chrome.storage.local`) |
 | 사용자 차단: 영상, 쇼츠, 댓글 숨김 | `features/user-block.js`, `.css` | 팝업 체크, 차단 목록의 해제 (`chrome.storage.local`) |
-| Base64 웹 주소 링크화 | `features/base64-core.js`, `base64-links.js`, `.css` | 팝업의 이 사이트에서 켜기/끄기 (`chrome.storage.local`) |
+| Base64 웹 주소 링크화 | `features/base64-core.js`, `base64-links.js`, `.css`, `base64-background.mjs` | 팝업의 이 사이트에서 켜기/끄기 (`chrome.storage.local`) |
 | 키워드 숨김 | `features/keyword-core.js`, `keyword-comments.js`, `user-block.js` | 댓글과 영상/Shorts 제목, 체크와 키워드 저장 |
 | 사이트별 음량 기억과 300% 증폭 | `features/volume-*`, `background.mjs` | 팝업 음량 적용, 증폭 중지 |
 | 사이트별 다크모드 | `features/dark-mode-*`, `features/vendor/` | 팝업 다크모드 켜기/끄기 |
@@ -50,6 +50,8 @@ KarmoLab 자체 엔진이 브라우저에서 계산한 실제 글자, 배경, �
 iframe, 닫힌 Shadow DOM, 브라우저 설정/스토어, PDF 뷰어는 지원 범위 밖. 글자가 이미지에 그려진 버튼과 복잡한 배경 그림, 색상으로 의미를 구분하는 차트는 보정 한계. 이미 어두운 사이트에서 어색하면 끄기. 밝기 조절과 자동 감지는 이번 범위 밖.
 
 새 기능은 `features/` 에 파일 한 쌍, 팝업에 체크 하나, `_locales` 문구.
+
+`registerContentScripts` 로 만든 등록은 확장 업데이트 때 브라우저가 비움 (저장값과 사이트 권한은 유지). 다크모드, 영상 다크모드, 음량, Base64 는 서비스 워커가 뜰 때마다 `features/site-scripts.mjs` 의 `restoreScripts` 로 빠진 등록을 되살림. 밤 화면, 아카라이브, 디시인사이드는 각 배경 파일이 맞춤. 팝업의 다크모드, 영상 다크모드, Base64 켜짐 표시는 실제 등록까지 확인.
 
 ## 댓글 키워드와 사이트 음량 (0.4.0 로컬)
 
