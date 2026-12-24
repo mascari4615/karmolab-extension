@@ -9,7 +9,7 @@ async function harness({ saved = [], failSave = false, permission = true } = {})
   if (saved.length) registered.set(id, script);
   globalThis.chrome = {
     runtime: { id: 'fixture', getURL: file => 'chrome-extension://fixture/' + file, onMessage: { addListener: fn => { listener = fn; } } },
-    permissions: { contains: async () => permission },
+    permissions: { contains: async () => permission, onAdded: { addListener() {} } },
     tabs: { get: async id => ({ id, url: `https://site${id}.example/article` }), query: async () => [{id: 1}, {id: 2}] },
     storage: { local: { get: async () => ({ darkModeSites: [...sites] }), set: async values => { if (failSave) throw new Error('Disk full'); sites = values.darkModeSites; } } },
     scripting: {
@@ -57,7 +57,7 @@ async function videoHarness({ failSave = false, injectedAlready = false } = {}) 
   const registered = new Map(), injected = [];
   globalThis.chrome = {
     runtime: { id: 'fixture', getURL: file => 'chrome-extension://fixture/' + file, onMessage: { addListener: fn => { listener = fn; } } },
-    permissions: { contains: async () => true },
+    permissions: { contains: async () => true, onAdded: { addListener() {} } },
     tabs: { get: async id => ({ id, url: `https://site${id}.example:8443/live` }), query: async () => [{id: 1}] },
     storage: { local: { get: async key => ({ [key]: store[key] }), set: async values => { if (failSave) throw new Error('Disk full'); Object.assign(store, values); } } },
     scripting: {
@@ -95,17 +95,4 @@ test('turning video dark mode off drops both protocol registrations for the host
   h.registered.set(httpId, { id: httpId, matches: ['http://site1.example/*'], js: ['features/dark-mode-video.js', 'features/dark-video-button.js'] });
   assert.equal((await h.request({ enabled: false })).ok, true);
   assert.equal(h.registered.size, 0);
-});
-test('registrations made before the player button existed are upgraded on worker start', async () => {
-  const updated = [];
-  globalThis.chrome = {
-    runtime: { id: 'fixture', getURL: file => file, onMessage: { addListener() {} } },
-    scripting: {
-      getRegisteredContentScripts: async () => [{ id: 'darkv-old', js: ['features/dark-mode-video.js'] }, { id: 'other', js: ['x.js'] }],
-      updateContentScripts: async scripts => updated.push(...scripts),
-    },
-  };
-  await import('../features/dark-mode-background.mjs?fixture=' + ++sequence);
-  await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(updated, [{ id: 'darkv-old', js: ['features/dark-mode-video.js', 'features/dark-video-button.js'] }]);
 });

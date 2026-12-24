@@ -15,11 +15,12 @@ async function harness({ failSave = false, active = false } = {}) {
       return { ok: true, ...session };
     } };
   globalThis.chrome = { runtime,
+    permissions: { contains: async () => true, onAdded: { addListener(){} } },
     storage: { local: { get: async () => ({ volumeSites: structuredClone(sites) }), set: async value => {
       if (failSave) throw new Error('Disk full');
       await new Promise(resolve => setTimeout(resolve, 5)); sites = value.volumeSites;
     } } },
-    scripting: { getRegisteredContentScripts: async ({ids}) => ids.filter(id=>registered.has(id)), registerContentScripts: async scripts => scripts.forEach(script=>registered.set(script.id,script)), executeScript: async () => {} },
+    scripting: { getRegisteredContentScripts: async ({ids}) => [...registered.values()].filter(script=>!ids||ids.includes(script.id)), registerContentScripts: async scripts => scripts.forEach(script=>registered.set(script.id,script)), executeScript: async () => {} },
     tabCapture: { getMediaStreamId: async () => 'own-fixture-stream' },
     tabs: { get: async id => ({id,url:`https://site${id}.example/watch`}), sendMessage: async () => {}, onRemoved: {addListener(){}}, onUpdated: {addListener(){}} } };
   await import('../features/volume-background.mjs?fixture=' + ++sequence);

@@ -1,6 +1,8 @@
 import { volumeValue, siteInfo, volumeScriptId } from './volume-core.mjs';
+import { allowed, restoreOnStart, syncScripts } from './script-registry.mjs';
 let creating;
 let updating = Promise.resolve();
+const pageScript = pattern => ({ id: volumeScriptId(pattern), matches: [pattern], js: ['features/volume-page.js'], allFrames: true, runAt: 'document_start', persistAcrossSessions: true });
 async function audio(operation, data = {}) {
   const contexts = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'], documentUrls: [chrome.runtime.getURL('features/volume-offscreen.html')] });
   if (!contexts.length) {
@@ -14,6 +16,13 @@ async function audio(operation, data = {}) {
   return result;
 }
 async function preferences() { return (await chrome.storage.local.get({ volumeSites: {} })).volumeSites; }
+// volumeSites is keyed by origin with the port, a registration covers the whole host.
+async function restore() {
+  const patterns = [...new Set(Object.keys(await preferences()).flatMap(origin => { try { return [siteInfo(origin).pattern]; } catch { return []; } }))];
+  const granted = await Promise.all(patterns.map(allowed));
+  await syncScripts(id => id.startsWith('volume-'), patterns.filter((_, i) => granted[i]).map(pageScript));
+}
+void restoreOnStart('volume', () => updating = updating.catch(() => {}).then(restore));
 async function notify(tabId) { try { await chrome.tabs.sendMessage(tabId, { type: 'volume-refresh' }); } catch { /* Page script may not be loaded yet. */ } }
 async function apply(message) {
   const tab = await chrome.tabs.get(message.tabId), site = siteInfo(tab.url);
@@ -24,7 +33,7 @@ async function apply(message) {
   let started = false;
   try {
     const id = volumeScriptId(site.pattern);
-    if (!(await chrome.scripting.getRegisteredContentScripts({ ids: [id] })).length) await chrome.scripting.registerContentScripts([{ id, matches: [site.pattern], js: ['features/volume-page.js'], allFrames: true, runAt: 'document_start', persistAcrossSessions: true }]);
+    if (!(await chrome.scripting.getRegisteredContentScripts({ ids: [id] })).length) await chrome.scripting.registerContentScripts([pageScript(site.pattern)]);
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['features/volume-page.js'] });
     if (percent > 100 && !before.active) {
       await audio('prepare');

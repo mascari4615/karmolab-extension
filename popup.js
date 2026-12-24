@@ -5,7 +5,6 @@ const base64Status = document.getElementById('base64Status');
 let base64Tab;
 let base64Pattern;
 let base64Active = false;
-const base64ScriptId = pattern => 'base64-' + Array.from(new TextEncoder().encode(pattern), b => b.toString(16).padStart(2, '0')).join('');
 
 async function renderBase64() {
   try {
@@ -32,19 +31,13 @@ base64Button.addEventListener('click', async () => {
       return;
     }
     const { base64Sites = [] } = await chrome.storage.local.get('base64Sites');
-    const id = base64ScriptId(base64Pattern);
     if (base64Active) {
-      if ((await chrome.scripting.getRegisteredContentScripts({ ids: [id] })).length) await chrome.scripting.unregisterContentScripts({ ids: [id] });
       await chrome.storage.local.set({ base64Sites: base64Sites.filter(site => site !== base64Pattern) });
       // Volume memory and YouTube may still need this shared host permission.
-      const otherFeatureUsesSite = (await chrome.scripting.getRegisteredContentScripts()).some(script => script.matches.includes(base64Pattern));
+      const otherFeatureUsesSite = (await chrome.scripting.getRegisteredContentScripts()).some(script => !script.id.startsWith('base64-') && script.matches.includes(base64Pattern));
       if (base64Pattern !== 'https://www.youtube.com/*' && !otherFeatureUsesSite) await chrome.permissions.remove({ origins: [base64Pattern] });
     } else {
-      const registered = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
-      if (!registered.length) await chrome.scripting.registerContentScripts([{
-        id, matches: [base64Pattern], js: ['features/base64-core.js', 'features/base64-links.js'],
-        css: ['features/base64-links.css'], runAt: 'document_idle', persistAcrossSessions: true,
-      }]);
+      // features/base64-background.mjs registers the saved sites, so it can also bring them back after an update.
       await chrome.storage.local.set({ base64Sites: [...new Set([...base64Sites, base64Pattern])] });
       const target = { tabId: base64Tab.id };
       await chrome.scripting.insertCSS({ target, files: ['features/base64-links.css'] });

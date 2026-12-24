@@ -1,17 +1,14 @@
 // Night screen registrations follow nightSettings: registered while on (per chosen site, or every site when that
 // permission was granted), removed while off. Turning on injects into open tabs, so the shortcut needs no reload.
 import './night-core.js';
+import { syncScripts } from './script-registry.mjs';
 const core = globalThis.KarmoNightCore;
 const files = ['features/night-core.js', 'features/night-filter.js'];
 let syncing = Promise.resolve();
 async function sync() {
   const settings = core.normalize((await chrome.storage.local.get('nightSettings')).nightSettings);
   const want = await core.desiredScripts(settings, origins => chrome.permissions.contains({ origins }));
-  const have = (await chrome.scripting.getRegisteredContentScripts()).filter(script => script.id.startsWith('night-'));
-  const stale = have.filter(script => !want.some(item => item.id === script.id) || JSON.stringify(script.js) !== JSON.stringify(files)).map(script => script.id);
-  if (stale.length) await chrome.scripting.unregisterContentScripts({ ids: stale });
-  const add = want.filter(item => !have.some(script => script.id === item.id) || stale.includes(item.id));
-  if (add.length) await chrome.scripting.registerContentScripts(add.map(item => ({ ...item, js: files, runAt: 'document_start', persistAcrossSessions: true })));
+  await syncScripts(id => id.startsWith('night-'), want.map(item => ({ ...item, js: files, runAt: 'document_start' })));
   // Open tabs follow settings through storage events; inject only where the script is missing.
   if (!want.length) return;
   const tabs = await chrome.tabs.query({ url: want.flatMap(item => item.matches) });
