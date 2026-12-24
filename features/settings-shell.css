@@ -43,3 +43,7 @@ body.kl-popup { width:600px; background:var(--kl-bg); }
   .kl-settings-nav button { padding:10px 8px; font-size:13px; overflow-wrap:anywhere; }
   .kl-settings-content { padding:16px 12px; }
 }
+/* 터치 화면 버튼 44px. 40px 규칙과 #base64Site 의 36px 보다 우선순위가 높아야 함 */
+@media(pointer:coarse) {
+  .kl-popup .kl-settings-pane button,.kl-popup #base64Site { min-width:44px; min-height:44px; }
+}

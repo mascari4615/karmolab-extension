@@ -26,3 +26,9 @@ body.kl-arca-options { margin:0 auto; padding:0; max-width:1120px; background:va
 .kl-arca-options .kl-settings-nav button[aria-selected="true"] { background:#353535;color:#fff; }
 .kl-arca-options .kl-settings-nav button:hover { background:#292929; }
 .kl-arca-options.embedded fieldset>p.hint { font-size:12px; }
+@media(pointer:coarse) {
+  .kl-arca-options button,.kl-arca-options.embedded .kl-settings-nav button { min-width:44px; min-height:44px; }
+  /* 색 칸 위에 겹친 빼기 버튼이 44px 이 되면 색 칸을 다 덮으므로 옆에 배치 */
+  .kl-arca-options .swatch { display:flex; align-items:center; }
+  .kl-arca-options .swatch button.del { position:static; background:transparent; border-color:transparent; }
+}
