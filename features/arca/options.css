@@ -7,6 +7,10 @@ body.kl-arca-options { margin:0 auto; padding:0; max-width:1120px; background:va
 .kl-arca-options p.hint { color:#aaa; line-height:1.6; font-size:13px; }
 .kl-arca-options button,.kl-arca-options input:not([type=checkbox]):not([type=radio]):not([type=color]),.kl-arca-options select,.kl-arca-options textarea { font:inherit; background:#202020; color:#f1f1f1; border:1px solid #666; border-radius:6px; padding:8px 10px; max-width:100%; box-sizing:border-box; min-height:40px; }
 .kl-arca-options button:hover { background:#353535; }
+/* 색 칸에 겹치면 색을 못 누르므로 빼기 버튼은 옆에 배치 */
+.kl-arca-options .swatch { display:flex; align-items:center; }
+.kl-arca-options .swatch button.del { width:28px; padding:0; border-color:transparent; }
+.kl-arca-options .swatch button.del:not(:hover) { background:transparent; }
 .kl-arca-options input[type=checkbox],.kl-arca-options input[type=radio] { accent-color:#fff; width:16px;height:16px;vertical-align:middle; }
 .kl-arca-options label.opt { min-height:40px; padding:6px 0; box-sizing:border-box; }
 .kl-arca-options #lists ul { padding:0;list-style:none; }
@@ -28,7 +32,4 @@ body.kl-arca-options { margin:0 auto; padding:0; max-width:1120px; background:va
 .kl-arca-options.embedded fieldset>p.hint { font-size:12px; }
 @media(pointer:coarse) {
   .kl-arca-options button,.kl-arca-options.embedded .kl-settings-nav button { min-width:44px; min-height:44px; }
-  /* 색 칸 위에 겹친 빼기 버튼이 44px 이 되면 색 칸을 다 덮으므로 옆에 배치 */
-  .kl-arca-options .swatch { display:flex; align-items:center; }
-  .kl-arca-options .swatch button.del { position:static; background:transparent; border-color:transparent; }
 }

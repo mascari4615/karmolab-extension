@@ -40,6 +40,44 @@ async function measureTouchButtons(popup) {
   return { small, count };
 }
 
+// 마우스 화면의 아카라이브 색 팔레트. 색 칸 네 귀퉁이가 눌리는지, 빼기 글자가 바탕과 구분되는지, 색 바꾸기와 빼기가 저장되는지 확인
+async function checkPalette(popup) {
+  // 아카라이브 기능이 꺼져 있으면 설정 저장이 거절되므로 켜고 시작
+  const toggle = popup.locator('#arcaToggle');
+  await popup.locator('#kl-popup-tab-arca').click();
+  await toggle.click();
+  await popup.locator('#arcaToggle[aria-pressed=true]').waitFor();
+  const frame = popup.frameLocator('#arcaSettingsFrame');
+  await frame.getByRole('tab', { name: '화면 표시' }).click();
+  const cells = frame.locator('#palette input[type=color]'), removes = frame.locator('#palette button');
+  await cells.first().waitFor();
+  const before = await cells.evaluateAll(nodes => nodes.map(node => node.value));
+  assert.equal(await removes.count(), before.length, 'Every palette color needs a remove button');
+  const { width, height } = await cells.first().boundingBox();
+  for (const x of [3, width - 3]) for (const y of [3, height - 3]) await cells.first().click({ position: { x, y }, trial: true, timeout: 3000 });
+  const contrast = await removes.first().evaluate(node => {
+    const rgba = value => { const [r, g, b, a = 1] = value.match(/[\d.]+/g).map(Number); return { rgb: [r, g, b], a }; };
+    const luminance = rgb => rgb.map(value => value / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4).reduce((sum, value, i) => sum + value * [.2126, .7152, .0722][i], 0);
+    let ground = node;
+    while (ground.parentElement && !rgba(getComputedStyle(ground).backgroundColor).a) ground = ground.parentElement;
+    const [light, dark] = [getComputedStyle(node).color, getComputedStyle(ground).backgroundColor].map(value => luminance(rgba(value).rgb)).sort((a, b) => b - a);
+    return (light + .05) / (dark + .05);
+  });
+  assert.ok(contrast >= 4.5, `Palette remove label contrast ${contrast.toFixed(2)}`);
+  // 색을 고르면 화면이 먼저 바뀌고 저장은 뒤에 끝나므로 둘 다 대기
+  const saved = async expected => {
+    await popup.waitForFunction(async value => (await chrome.storage.local.get('karmoSettings')).karmoSettings?.arca?.palette?.join() === value, expected.join(), { timeout: 5000 });
+    await popup.waitForFunction(value => [...document.querySelector('#arcaSettingsFrame').contentDocument.querySelectorAll('#palette input')].map(input => input.value).join() === value, expected.join(), { timeout: 5000 });
+  };
+  await cells.first().fill('#123456');
+  await saved(['#123456', ...before.slice(1)]);
+  await removes.first().click();
+  await saved(before.slice(1));
+  await toggle.click();
+  await popup.locator('#arcaToggle[aria-pressed=false]').waitFor();
+  return contrast;
+}
+
 (async () => {
   fs.mkdirSync(output, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kl-utilities-')), extension = path.join(tmp, 'extension');
@@ -53,7 +91,7 @@ async function measureTouchButtons(popup) {
   const manifest = JSON.parse(fs.readFileSync(path.join(extension,'manifest.json'),'utf8'));
   const key = generateKeyPairSync('rsa',{modulusLength:2048}).publicKey.export({format:'der',type:'spki'});
   manifest.key = key.toString('base64');
-  manifest.permissions.push('tabCapture'); manifest.optional_permissions=[];
+  manifest.permissions.push('tabCapture'); manifest.optional_permissions=[]; manifest.host_permissions.push('https://arca.live/*');
   const extensionId = createHash('sha256').update(key).digest('hex').slice(0,32).replace(/[0-9a-f]/g,c=>String.fromCharCode(97+parseInt(c,16)));
   fs.writeFileSync(path.join(extension,'manifest.json'),JSON.stringify(manifest));
   const server=http.createServer((request,response)=>{response.setHeader('Content-Type','text/html; charset=utf-8');response.end(fixture);});
@@ -154,7 +192,9 @@ async function measureTouchButtons(popup) {
     await popup.locator('#base64Site').click();
     await popup.waitForFunction(()=>!document.querySelector('#base64Site').disabled);
     assert.equal(await popup.evaluate(origin=>chrome.permissions.contains({origins:[origin.replace(/:\d+$/, '')+'/*']}),origin),true,'Turning Base64 off must retain volume permission');
-    await popup.reload();await openSiteTools();
+    await popup.reload();
+    const paletteContrast=await checkPalette(popup);
+    await openSiteTools();
     await popup.setViewportSize({width:320,height:720});
     assert.equal(await popup.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Popup must fit 320px');
     await popup.locator('#siteVolumeNumber').focus();await popup.keyboard.press('Tab');
@@ -168,7 +208,7 @@ async function measureTouchButtons(popup) {
     }
     const touchButtons=await measureTouchButtons(popup);
     assert.deepEqual(touchButtons.small,[],'Every popup button must be a 44px touch target');
-    const result={browser:'Edge',normalRms:normal,boostedRms:boosted,ratio,actualTabCapture:true,keywordHideShowOnceReuseToggle:true,volumeRememberReloadDynamicMedia:true,stopReleasedAudio:true,invalidInputPreservesValue:true,sharedBase64VolumePermission:true,popup320Keyboard:true,touchButtons:touchButtons.count,permissionDialog:'pregranted in isolated fixture',action:'Extensions.triggerAction in disposable Edge profile only',popup:'full-page popup view, fixture active tab query'};
+    const result={browser:'Edge',normalRms:normal,boostedRms:boosted,ratio,actualTabCapture:true,keywordHideShowOnceReuseToggle:true,volumeRememberReloadDynamicMedia:true,stopReleasedAudio:true,invalidInputPreservesValue:true,sharedBase64VolumePermission:true,popup320Keyboard:true,paletteMouse:{contrast:paletteContrast},touchButtons:touchButtons.count,permissionDialog:'pregranted in isolated fixture',action:'Extensions.triggerAction in disposable Edge profile only',popup:'full-page popup view, fixture active tab query'};
     fs.writeFileSync(path.join(output,'result.json'),JSON.stringify(result,null,2));console.log(result);
   } catch(error) {
     fs.writeFileSync(path.join(output,'failure.json'),JSON.stringify({message:error.message,stack:error.stack},null,2));
