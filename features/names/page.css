@@ -6,6 +6,7 @@ html[data-kl-only]:not([data-kl-peek]) [data-kl-plain] { display: none !importan
 /* With most cards hidden the page would keep asking for more, so loading more waits until this view is off. */
 html[data-kl-only] ytd-continuation-item-renderer { display: none !important; }
 html[data-kl-color] [data-kl-fav] [data-kl-edge] { outline: 3px solid var(--kl-c) !important; outline-offset: 0; }
+html[data-kl-color] [data-kl-fav] ytd-thumbnail[data-kl-edge] { border-radius: 12px; }
 html[data-kl-color] a.vrow[data-kl-fav] { box-shadow: inset 4px 0 0 var(--kl-c) !important; background-image: linear-gradient(color-mix(in srgb, var(--kl-c) 9%, transparent) 0 0) !important; }
 
 .kl-names-heart { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; color: #606060; cursor: pointer; }

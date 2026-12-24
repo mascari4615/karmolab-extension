@@ -363,9 +363,13 @@
   // Used by the names list: what is already known about a card, and blocking it without the confirmation.
   on: () => enabled, layout,
   person(root) { const known = owner(root) || metadata.get(videoId(root)); return known ? { id: known.handle || known.id, name: known.name } : null; },
+  async lookup(root) {
+    const id = videoId(root); let person = owner(root) || videoOwner(root, true);
+    for (let wait = 0; id && !person && metadata.get(id) !== false && wait < 25; wait++) { await new Promise(done => setTimeout(done, 200)); person = metadata.get(id); }
+    return person || null;
+  },
   async block(root) {
-    const id = videoId(root), known = owner(root); let person = known || videoOwner(root, true);
-    for (let wait = 0; !person && metadata.get(id) !== false && wait < 25; wait++) { await new Promise(done => setTimeout(done, 200)); person = metadata.get(id); }
+    const person = await this.lookup(root);
     if (!enabled || !person) return false;
     const button = document.createElement('button'), label = document.createElement('span'); label.className = 'kl-block-label'; button.append(label);
     await addBlock(person, button); return blocked(person.id);

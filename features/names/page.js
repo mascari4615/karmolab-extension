@@ -32,10 +32,10 @@
         return card;
       },
       box: el => { const wrap = el.closest('.ytGridShelfViewModelGridShelfItem') || el.closest('ytd-rich-item-renderer,ytm-shorts-lockup-view-model-v2'); return wrap && wrap.querySelectorAll(YT_CARDS).length <= 2 ? wrap : el; },
-      edge: el => el.querySelector('yt-thumbnail-view-model,ytd-thumbnail a#thumbnail,ytd-thumbnail'),
+      edge: el => el.querySelector('.shortsLockupViewModelHostThumbnailParentContainer') || el.querySelector('yt-thumbnail-view-model,ytd-thumbnail'),
       place(el, heart) {
         const flow = el.matches('ytd-video-renderer') && el.querySelector('#meta');
-        const at = flow || el.querySelector('.ytLockupMetadataViewModelTextContainer,.yt-lockup-metadata-view-model__text-container,.shortsLockupViewModelHostMetadata,#meta,#metadata,#details');
+        const at = flow || el.querySelector('.ytLockupMetadataViewModelTextContainer,.yt-lockup-metadata-view-model__text-container,.shortsLockupViewModelHostOutsideMetadata,.shortsLockupViewModelHostMetadata,#meta,#metadata,#details');
         if (!at || heart.parentElement === at) return;
         at.classList.toggle('kl-names-corner', !flow);
         const block = flow && at.querySelector(':scope > .kl-block-button'); if (block) block.before(heart); else at.append(heart);
@@ -75,7 +75,8 @@
     const card = reader.read(el, page), sig = [card.key, card.title, card.person?.id, card.person?.name, card.place, card.tags.join(), card.implied].join('\n');
     let rec = seen.get(el);
     if (!rec) seen.set(el, rec = { el });
-    if (rec.sig === sig && rec.rev === rev) { if (rec.heart && !rec.heart.isConnected) reader.place(el, rec.heart); else if (site === 'arca' && rec.heart) reader.place(el, rec.heart); return false; }
+    // The picture or the outer box can arrive after the title, so those are compared too.
+    if (rec.sig === sig && rec.rev === rev && rec.edge === reader.edge(el) && rec.box === reader.box(el)) { if (rec.heart) reader.place(el, rec.heart); return false; }
     Object.assign(rec, { sig, rev, card });
     paint(rec);
     return true;
@@ -264,6 +265,8 @@
   }
   function open(rec) {
     chosen = rec; theme(); sheet?.remove();
+    // Shorts cards do not say whose they are. Asking for this one card is fine: the person just pressed it.
+    if (site === 'youtube' && !rec.card.person && globalThis.KarmoUserBlock?.lookup && !rec.asking) { rec.asking = true; void KarmoUserBlock.lookup(rec.el).then(() => { rec.asking = false; look(rec.el); if (chosen === rec) fill(); }); }
     sheet = el('div', { className: 'sheet', role: 'dialog', 'aria-label': '이 카드의 이름' }); shadow.append(sheet); fill();
     const at = rec.heart.getBoundingClientRect(), size = sheet.getBoundingClientRect();
     const left = Math.max(8, Math.min(at.right - size.width, innerWidth - size.width - 8)), under = at.bottom + 6 + size.height <= innerHeight;
@@ -301,7 +304,7 @@
       wrong.addEventListener('click', () => { press(hide ? 'wrongHide' : 'wrongFav'); excused.add(card.key + (hide ? '|hide' : '|fav')); const rec = chosen; close(); paint(rec); settle(); say(hide ? '이 카드만 다시 보임' : '이 카드만 표시 뺌'); });
       rows.push(el('div', { className: 'row why' }, el('span', { textContent: `${hit.name} ${hide ? '차단' : '최애'}에 걸림` }), wrong));
     }
-    const hint = !rows.length ? '카드에서 읽은 이름이 없음. 확장 버튼의 목록에 직접 적기' : site === 'arca' && person && !person.id ? (globalThis.KarmoArca?.person ? '작성자는 계정 번호를 확인한 뒤에 고를 수 있음' : '아카라이브 탭에서 기능을 켜면 작성자도 고를 수 있음') : '';
+    const hint = chosen.asking ? '채널 확인 중' : !rows.length ? '카드에서 읽은 이름이 없음. 확장 버튼의 목록에 직접 적기' : site === 'arca' && person && !person.id ? (globalThis.KarmoArca?.person ? '작성자는 계정 번호를 확인한 뒤에 고를 수 있음' : '아카라이브 탭에서 기능을 켜면 작성자도 고를 수 있음') : '';
     sheet.replaceChildren(el('div', { className: 'top' }, el('b', { textContent: card.title }), shut), ...rows, hint && el('p', { className: 'hint', textContent: hint }));
     if (at) [...sheet.querySelectorAll('[data-at]')].find(node => node.dataset.at === at)?.focus({ preventScroll: true });
   }
