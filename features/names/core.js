@@ -2,7 +2,7 @@
 (() => {
   const HANGUL = /[가-힣]/, KATA = /[ァ-ヺーｦ-ﾟ]/, KANJI = /[一-鿿々]/, LATIN = /[a-z0-9]/;
   // Titles write the same name with or without these, so they count as a gap: Re:Zero, ReZero, Re Zero.
-  const GAP = /[\s・·:/\-‐‑–—'’!&~〜]/;
+  const GAP = /[\s・·:/\-‐‑–—'’!&~〜]/, gapAt = code => !(code >= 0x3041 && code !== 0x30fb || code >= 97 && code <= 122 || code >= 48 && code <= 57) && GAP.test(String.fromCharCode(code)); // letters first: this runs on every character of every title
   // Everyday words that begin with a name.
   const LONGER = { 니케: ['니케이'], 명조: ['명조체'], 로아: ['로아큐', '로아커'], 아이마스: ['아이마스크'], 최애의아이: ['최애의아이돌', '최애의아이템'] };
   // A one-syllable name may only be followed by a particle, never by another word.
@@ -10,12 +10,17 @@
   const COLORS = ['#0c9a8d', '#e5484d', '#3b82f6', '#8b5cf6', '#e64980', '#2f9e44', '#a87b00', '#d9480f'];
   const MAX = { list: 1000, name: 200, also: 20, ids: 10 };
   const wide = value => String(value ?? '').normalize('NFKC').replace(/×/g, 'x'), norm = value => wide(value).toLowerCase();
-  const squeeze = value => prepare(norm(value).replace(/\n/g, ' ')).flat || norm(value).replace(/\s+/g, '');
+  const squeezed = new Map(); // names and channel names come back on every card
+  function squeeze(value) {
+    const key = String(value ?? ''); let out = squeezed.get(key);
+    if (out === undefined) { out = prepare(key.replace(/\n/g, ' ')).flat || norm(key).replace(/\s+/g, ''); if (squeezed.size > 4000) squeezed.clear(); squeezed.set(key, out); }
+    return out;
+  }
   const same = (a, b) => { const x = squeeze(a); return x !== '' && x === squeeze(b); };
   // Text without its gaps, plus where every kept character stood. Line breaks stay: they separate title, person and tags.
   function prepare(value) {
     const raw = norm(value), cased = wide(value), map = []; let flat = '';
-    for (let i = 0; i < raw.length; i++) if (raw[i] === '\n' || !GAP.test(raw[i])) { flat += raw[i]; map.push(i); }
+    for (let i = 0; i < raw.length; i++) if (raw[i] === '\n' || !gapAt(raw.charCodeAt(i))) { flat += raw[i]; map.push(i); }
     return { raw, cased: cased.length === raw.length ? cased : raw, flat, map };
   }
   function compile(name) {
