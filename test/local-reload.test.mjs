@@ -10,7 +10,8 @@ test('store manifest excludes local receiver and development permissions', () =>
   const source = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url)));
   const packed = storeManifest(source);
   assert.deepEqual(packed.background, { service_worker: 'background.mjs', type: 'module' });
-  assert.ok(!packed.permissions.includes('alarms'));
+  assert.ok(packed.permissions.includes('alarms'), 'Gmail alerts need the alarm in the store package');
+  assert.ok(!packed.permissions.includes('notifications') && packed.optional_permissions.includes('notifications'), 'Notifications are asked for only when turned on');
   assert.ok(!packed.host_permissions.includes('http://127.0.0.1/*'));
   assert.ok(packed.content_scripts.every(item => item.js.every(file => !file.startsWith('dev/'))));
   assert.ok(source.background);

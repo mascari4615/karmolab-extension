@@ -145,6 +145,12 @@
     <p id="blockListSyncStatus" role="status"></p>
     <button id="blockListSyncRetry" type="button" hidden>차단 목록 다시 동기화</button>
   </section>
+  <section class="utility" aria-labelledby="gmailHeading">
+    <h2 id="gmailHeading" data-msg="gmailHeading"></h2>
+    <p id="gmailStatus" role="status" style="white-space: pre-line"></p>
+    <div class="actions"><button id="gmailToggle" type="button" data-msg="gmailEnable"></button><button id="gmailCheck" type="button" hidden data-msg="gmailCheck"></button><button id="gmailTest" type="button" hidden data-msg="gmailTest"></button></div>
+    <p data-msg="gmailHint"></p>
+  </section>
   <footer><a href="https://lab.mascari4615.com/" target="_blank" data-msg="popupFooter"></a></footer>
   <script src="features/keyword-core.js"></script>
   <script src="features/control-icons.js"></script>
@@ -161,5 +167,6 @@
   <script type="module" src="features/arca/popup.mjs"></script>
   <script type="module" src="features/dcinside/popup.mjs"></script>
   <script type="module" src="features/keyword-popup.mjs"></script>
+  <script type="module" src="features/gmail-popup.mjs"></script>
 </body>
 </html>

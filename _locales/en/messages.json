@@ -226,5 +226,22 @@
   "darkDetailsHint": { "message": "Video settings apply only on sites with video dark mode on. A max brightness below 100% or the flash damping processes every video frame and uses more GPU." },
   "nightNoShortcut": { "message": "not set" },
   "nightStart": { "message": "Start time" },
-  "nightEnd": { "message": "End time" }
+  "nightEnd": { "message": "End time" },
+  "gmailHeading": { "message": "New mail alerts" },
+  "gmailEnable": { "message": "Turn on mail alerts" },
+  "gmailDisable": { "message": "Turn off mail alerts" },
+  "gmailCheck": { "message": "Check now" },
+  "gmailTest": { "message": "Test notification" },
+  "gmailTestBody": { "message": "New mail looks like this. Click to open Gmail." },
+  "gmailHint": { "message": "Checks the inbox of the Gmail accounts signed in to this browser every minute. Click an alert to open the mail. Works only while the browser is running. Mail content is not stored or sent to another server. If no alert appears, check your system notification settings." },
+  "gmailOff": { "message": "Off" },
+  "gmailChecking": { "message": "Checking" },
+  "gmailSignedOut": { "message": "Not signed in to Gmail. Alerts start once you sign in with this browser." },
+  "gmailNoPermission": { "message": "Stopped because a permission is missing. Turn it on again." },
+  "gmailDenied": { "message": "Not turned on because notifications and Gmail access were not allowed." },
+  "gmailFailed": { "message": "Could not check. Trying again shortly." },
+  "gmailNoSubject": { "message": "(no subject)" },
+  "gmailChecked": { "message": "On. Checked at $TIME$", "placeholders": {"time": {"content": "$1"}} },
+  "gmailUnread": { "message": "$EMAIL$: $COUNT$ unread", "placeholders": {"email": {"content": "$1"}, "count": {"content": "$2"}} },
+  "gmailManyNew": { "message": "$COUNT$ new mails", "placeholders": {"count": {"content": "$1"}} }
 }

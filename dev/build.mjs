@@ -4,6 +4,7 @@ export function runtimeFiles(manifest) {
     'features/settings-navigation.js', 'features/settings-shell.css', 'features/popup-navigation.js', 'features/youtube-settings.html', 'features/youtube-panel.js', 'features/panel-background.mjs', 'features/panel-review-client.js', 'features/arca/options-navigation.js', 'features/arca/options.css',
     'features/base64-core.js', 'features/base64-links.js', 'features/base64-links.css', 'features/base64-background.mjs', 'features/site-scripts.mjs',
     'background.mjs', 'features/shorts-playback-background.mjs', 'features/volume-background.mjs', 'features/volume-core.mjs', 'features/volume-offscreen.html', 'features/volume-offscreen.mjs', 'features/volume-page.js', 'features/volume-popup.mjs',
+    'features/gmail-core.mjs', 'features/gmail-background.mjs', 'features/gmail-popup.mjs',
     'features/dark-mode-background.mjs', 'features/dark-mode-popup.mjs', 'features/night-core.js', 'features/night-filter.js', 'features/night-background.mjs', 'features/night-popup.mjs', 'features/dark-mode-page.js', 'features/dark-mode-engine.js', 'features/dark-mode-video.js', 'features/dark-video-button.js',
     ...['background.mjs', 'popup.mjs', 'gallery.js', 'block.js', 'block.css'].map(file => `features/dcinside/${file}`),
     'features/keyword-background.mjs', 'features/keyword-sync.mjs', 'features/keyword-popup.mjs', 'features/block-sync.mjs', 'features/sync-snapshot.mjs',
@@ -22,7 +23,6 @@ export async function buildDigest(manifest, read, digest) {
 export function storeManifest(source) {
   const manifest = structuredClone(source);
   manifest.background = { service_worker: 'background.mjs', type: 'module' };
-  manifest.permissions = manifest.permissions.filter(value => value !== 'alarms');
   manifest.host_permissions = manifest.host_permissions.filter(value => value !== 'http://127.0.0.1/*');
   return manifest;
 }

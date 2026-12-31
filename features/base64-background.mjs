@@ -18,8 +18,9 @@ async function apply({ tabId, pattern, enabled }) {
   } else {
     if (registered) await chrome.scripting.unregisterContentScripts({ ids: [script.id] });
     await chrome.storage.local.set({ base64Sites: sites.filter(site => site !== pattern) });
-    // Volume memory and YouTube may still need this shared host permission.
-    const otherFeatureUsesSite = (await chrome.scripting.getRegisteredContentScripts()).some(other => other.matches.includes(pattern));
+    // Volume memory, Gmail alerts and YouTube may still need this shared host permission.
+    const gmail = pattern === 'https://mail.google.com/*' && (await chrome.storage.local.get('gmailAlert')).gmailAlert?.enabled;
+    const otherFeatureUsesSite = gmail || (await chrome.scripting.getRegisteredContentScripts()).some(other => other.matches.includes(pattern));
     if (pattern !== 'https://www.youtube.com/*' && !otherFeatureUsesSite) await chrome.permissions.remove({ origins: [pattern] });
   }
   return { ok: true };

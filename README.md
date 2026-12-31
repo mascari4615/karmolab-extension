@@ -41,6 +41,10 @@
 
 KarmoLab 자체 엔진이 브라우저에서 계산한 실제 글자, 배경, 테두리 색상을 변환. 외부 CSS 다운로드와 추가 호스트 권한 없이 동작. 밝은 사진과 광고 칸 (iframe) 은 조금 어둡게, 큰 배경 그림 위에는 검은 층, 웹 컴포넌트 (섀도 DOM) 안까지 적용, 열 때 흰 화면 번쩍임 감소. 각 강도는 팝업 **세부 설정**에서 조절. 영상, canvas와 SVG는 원래 색상 유지. 글 목록과 동적 댓글, class/style 변경과 화면 크기 변경을 감지하며 끄면 확장 전용 속성과 스타일 제거. 원래 인라인 스타일과 폼 입력값은 변경하지 않음. 페이지 내용 수집/업로드, 원격 코드 실행과 추가 리소스 요청 없음.
 
+## Gmail 새 메일 알림
+
+팝업 **Gmail** → **메일 알림 켜기**. 기본 꺼짐, 켤 때 알림 권한과 `mail.google.com` 접근만 요청. 이 브라우저에 로그인된 Gmail 계정 (최대 5개) 의 안 읽은 받은편지함 목록 (`/mail/u/N/feed/atom`) 을 1분마다 읽고, 켠 뒤 새로 온 메일만 알림. 3통까지는 따로, 더 많으면 하나로 묶음. 알림을 누르면 그 메일 열기. 브라우저가 켜져 있을 때만 동작. 저장하는 것은 계정 주소, 메일 id 와 시각, 안 읽은 수. 제목, 보낸 사람, 본문은 저장하지 않음. 끄면 저장값과 알림 권한 회수. 코드 `features/gmail-*.mjs`, 시험 `test/gmail.test.mjs`.
+
 ## 밤 화면
 
 팝업 **사이트 도구** → **밤 화면**. 화면 전체를 곱하기 층으로 어둡고 따뜻하게. 광고 iframe 과 전체 화면 영상까지 덮고 클릭은 그대로 통과. 기본은 켠 사이트만 (그 사이트 권한 요청), **모든 사이트에 적용**을 고를 때만 모든 사이트 권한 요청. 어둡게 0~80%, 따뜻하게 0~100%, 시간 예약 (자정 넘김 가능), 사이트별 빼기, 다크모드를 켠 사이트에서는 강도 비율 (기본 50%). 단축키 Alt+Shift+N 은 브라우저 확장 단축키 화면에서 변경. 브라우저 UI, 새 탭, 확장 스토어, PDF 뷰어는 덮지 못함.
@@ -118,7 +122,7 @@ node scripts/reload-local.mjs
 
 완료 판정은 버전 번호가 아니라 새 실행 식별자, 현재 소스의 SHA256, 갱신 요청 응답 모두 일치. 응답 없음/포트 점유/새 코드 불일치는 실패. 명령 서버 없이 상시 로컬 서버 실행 불필요. 로컬 연결은 확장 ID와 전용 헤더 확인, 웹페이지 Origin 및 preflight 거부. 임의 코드나 페이지 조작 명령 미지원.
 
-로컬 manifest의 개발용 background는 제품용 `background.mjs`로 교체하고, alarms와 loopback 접근은 `pack.mjs`에서 제거. 스토어 ZIP에 개발 수신기 파일 제외. 제품용 음량 background와 offscreen 문서는 유지. `node scripts/verify-local-reload.cjs`는 임시 Edge 프로필에서 같은 버전의 코드 변경과 자기 재로드, 유튜브 재주입을 두 차례 검증. `VERIFY_BROWSER=chromium`은 추가 Chromium 시험용.
+로컬 manifest의 개발용 background는 제품용 `background.mjs`로 교체하고, loopback 접근은 `pack.mjs`에서 제거 (`alarms` 는 Gmail 알림이 써서 유지). 스토어 ZIP에 개발 수신기 파일 제외. 제품용 음량 background와 offscreen 문서는 유지. `node scripts/verify-local-reload.cjs`는 임시 Edge 프로필에서 같은 버전의 코드 변경과 자기 재로드, 유튜브 재주입을 두 차례 검증. `VERIFY_BROWSER=chromium`은 추가 Chromium 시험용.
 
 ## 스토어 zip
 
@@ -152,6 +156,9 @@ main push는 검사와 ZIP 생성만 실행. 로컬 언팩판으로 사용자가
 - 짧은 설명 (en): Customize YouTube comments and Home layout, translate comments into Korean, hide channels, and track Shorts viewing.
 - 분류: 도구 (Tools)
 - 권한 사유 (English, 스토어 입력용)
+  - `alarms`: Runs the optional Gmail new mail check once a minute, only while the user has turned that feature on.
+  - `notifications`: An optional permission requested only when the user turns on Gmail alerts. Shows a notification for new mail; clicking it opens the mail.
+  - `mail.google.com`: Optional site access requested only when the user turns on Gmail alerts. Reads the unread inbox feed of accounts already signed in to the browser to detect new mail. Read only. Subjects, senders and message text are shown in the notification, are not stored, and are not sent to any server.
   - `storage`: Stores feature settings and the user's channel block list in browser extension storage.
   - `www.youtube.com`: Displays YouTube Shorts publication dates, retrieves public channel and video information, adds channel blocking controls, and hides content according to the user's settings.
   - `activeTab`: Used after an explicit user action in the extension popup to access the current tab for Base64 link detection and per-site volume controls.
@@ -160,7 +167,7 @@ main push는 검사와 ZIP 생성만 실행. 로컬 언팩판으로 사용자가
   - `tabCapture`: An optional permission used only when the user explicitly applies a volume setting above 100% in the extension popup. Captures audio from that tab for amplified playback. It does not capture video or microphone audio, and it does not record, store, or upload audio.
 
 Chrome 개발자 콘솔의 **개인 정보 보호 관행 → 권한 요청 이유**에서 위 사유를 각 권한의 입력란에 넣고 **임시저장**. README나 ZIP에 사유를 추가하는 것만으로 콘솔 값이 저장되지는 않음. 새 권한을 추가한 릴리스는 제출 전에 각 입력란 저장 여부 확인.
-- 개인정보: 수집하는 사용자 데이터 없음. 날짜 조회 요청에 쿠키를 싣지 않는다 (`credentials: "omit"`)
+- 개인정보: 외부로 수집하는 사용자 데이터 없음. Gmail 알림을 켜면 메일 목록을 브라우저 안에서만 읽음. 날짜 조회 요청에 쿠키를 싣지 않는다 (`credentials: "omit"`)
 - 원격 코드: 없음
 
 ### 상세 설명 (ko)
@@ -200,6 +207,7 @@ Comment translation requires YouTube to provide a Korean translation button. Vol
 **디시인사이드** 탭에서 갤러리 URL이나 ID를 입력해 차단하거나 해제할 수 있습니다. **공통 키워드** 탭에서 세 사이트가 공유하는 키워드와 키워드별 작성자 자동 차단을 설정합니다.
 
 - 차단과 설정 데이터는 브라우저에 저장하며 외부 수집 서버로 보내지 않음
+- Gmail 알림은 직접 켰을 때만 기존 Gmail 로그인으로 안 읽은 메일 목록 조회. 계정 주소, 메일 id 와 시각만 기기에 저장, 메일 내용은 저장하거나 보내지 않음
 - 아카라이브는 팝업에서 선택 접근을 허용한 뒤 켜기. 차단, 팔로우 글 모아보기, 읽음과 스크랩 표시, 인사이트 지원
 - 아카라이브의 공개 프로필과 글, 로그인된 스크랩 목록 조회에는 기존 사이트 세션 사용. 로그인 정보와 글 본문을 외부 서버로 보내지 않음
 - 아카라이브 목록, 설정과 기록은 KarmoLab에서 관리. 기존 Dev 이전 기능은 종료, 저장된 데이터는 유지

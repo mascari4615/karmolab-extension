@@ -19,7 +19,8 @@
     "alarms"
   ],
   "optional_permissions": [
-    "tabCapture"
+    "tabCapture",
+    "notifications"
   ],
   "minimum_chrome_version": "116",
   "background": {

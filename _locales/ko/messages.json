@@ -226,5 +226,22 @@
   "darkDetailsHint": { "message": "영상 설정은 영상 다크모드를 켠 사이트에만 적용. 최대 밝기를 100% 아래로 하거나 번쩍임 누르기를 켜면 영상의 모든 프레임을 처리해 GPU 를 더 씀." },
   "nightNoShortcut": { "message": "없음" },
   "nightStart": { "message": "시작 시각" },
-  "nightEnd": { "message": "끝 시각" }
+  "nightEnd": { "message": "끝 시각" },
+  "gmailHeading": { "message": "새 메일 알림" },
+  "gmailEnable": { "message": "메일 알림 켜기" },
+  "gmailDisable": { "message": "메일 알림 끄기" },
+  "gmailCheck": { "message": "지금 확인" },
+  "gmailTest": { "message": "시험 알림" },
+  "gmailTestBody": { "message": "새 메일이 오면 이렇게 떠요. 누르면 Gmail 이 열려요." },
+  "gmailHint": { "message": "이 브라우저에 로그인된 Gmail 받은편지함을 1분마다 확인. 알림을 누르면 그 메일이 열려요. 브라우저가 켜져 있을 때만 동작. 메일 내용은 저장하거나 다른 서버로 보내지 않아요. 알림이 안 보이면 운영체제의 알림 설정을 확인하세요." },
+  "gmailOff": { "message": "꺼짐" },
+  "gmailChecking": { "message": "확인 중" },
+  "gmailSignedOut": { "message": "Gmail 에 로그인되어 있지 않아요. 이 브라우저에서 로그인하면 자동으로 시작해요." },
+  "gmailNoPermission": { "message": "권한이 없어 멈췄어요. 다시 켜 주세요." },
+  "gmailDenied": { "message": "알림과 Gmail 접근을 허용하지 않아 켜지지 않았어요." },
+  "gmailFailed": { "message": "확인하지 못했어요. 잠시 뒤 다시 시도해요." },
+  "gmailNoSubject": { "message": "(제목 없음)" },
+  "gmailChecked": { "message": "켜짐. $TIME$ 확인", "placeholders": {"time": {"content": "$1"}} },
+  "gmailUnread": { "message": "$EMAIL$: 안 읽음 $COUNT$통", "placeholders": {"email": {"content": "$1"}, "count": {"content": "$2"}} },
+  "gmailManyNew": { "message": "새 메일 $COUNT$통", "placeholders": {"count": {"content": "$1"}} }
 }

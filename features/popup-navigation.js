@@ -12,6 +12,7 @@
     { id:'dcinside', title:'디시인사이드', en:'DC Inside', nodes:[section('dcinsideHeading')] },
     { id:'keywords', title:'공통 키워드', en:'Shared keywords', nodes:[node('keywordsSection')] },
     { id:'sites', title:'사이트 도구', en:'Site tools', hint:'현재 사이트에 적용합니다.', hintEn:'Apply tools to the site you are viewing.', nodes:[section('nightHeading'), section('darkModeHeading'), section('volumeHeading'), section('base64Heading')] },
+    { id:'gmail', title:'Gmail', en:'Gmail', nodes:[section('gmailHeading')] },
   ], 'kl-popup');
   function openKeywords() {
     navigation.select('keywords', true);
