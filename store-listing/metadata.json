@@ -8,9 +8,9 @@
     "ko": "사용자가 선택한 웹사이트의 읽기 환경과 콘텐츠 표시를 맞춤 설정합니다.",
     "en": "Customize the reading experience and displayed content on websites chosen by the user."
   },
-  "homepage": "https://lab.mascari4615.com/extension/",
+  "homepage": "https://mascari4615.com/",
   "support": "https://github.com/mascari4615/karmolab-extension/issues",
-  "privacyPolicy": "https://lab.mascari4615.com/extension/#privacy",
+  "privacyPolicy": "https://help.mascari4615.com/services/extension/",
   "contact": "dev@mascari4615.com",
   "preparedFor": "0.4.3",
   "publicationStatus": {

@@ -77,7 +77,7 @@
   "shortsCountViews": { "message": "$COUNT$ views today", "placeholders": { "count": { "content": "$1" } } },
   "shortsCountBoth": { "message": "$UNIQUE$ videos / $VIEWS$ views today", "placeholders": { "unique": { "content": "$1" }, "views": { "content": "$2" } } },
   "popupFooter": {
-    "message": "lab.mascari4615.com"
+    "message": "toys.mascari4615.com"
   },
   "commentTranslate": { "message": "Auto-translate YouTube comments to Korean" },
   "panelOpen": { "message": "Open KarmoLab settings" },
